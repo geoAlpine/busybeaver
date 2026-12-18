@@ -1,0 +1,46 @@
+  ...100/1104
+  ...200/1104
+  ...300/1104
+  ...400/1104
+  ...500/1104
+  ...600/1104
+  ...700/1104
+  ...800/1104
+  ...900/1104
+  ...1000/1104
+  ...1100/1104
+
+=== SURVIVAL CENSUS: 1104 -> BB6_holdouts_515.txt (515 kept, 589 removed), 5000000 steps ===
+  kind                                       kept  removed  kept %
+  UNRESOLVED                                  370      303   55.0%
+  irregular ratio                              64      204   23.9%
+  odd-prime ratio (Mahler shape)               81       77   51.3%
+  power of 2 (carry-transparent shape)          0        5    0.0%
+
+  most common labels (kept / removed):
+      UNRESOLVED :  370 /  303
+             7/6 :   16 /   10
+             9/8 :    7 /   14
+             5/4 :    5 /   15
+             8/7 :   11 /    8
+             3/2 :   11 /    5
+             6/5 :    8 /    8
+           1.031 :    2 /   13
+           1.032 :    4 /    8
+           1.034 :    1 /   10
+           1.046 :    4 /    7
+           1.101 :    6 /    4
+             4/3 :    8 /    2
+           1.048 :    1 /    8
+           1.024 :    1 /    7
+           1.037 :    1 /    7
+           1.029 :    2 /    5
+           1.028 :    0 /    7
+           1.040 :    1 /    6
+           1.030 :    3 /    4
+
+No machine decided. No label upgraded.
+
+real	6m13.214s
+user	24m40.821s
+sys	0m0.168s

@@ -15,3 +15,6 @@ __pycache__/
 lean/.lake/
 zenodo/.zenodo_record_id*
 zenodo/bb6-cryptid-frontier-v*.zip
+
+# compiled helpers (bbsim.c -> _build/bbsim)
+_build/
