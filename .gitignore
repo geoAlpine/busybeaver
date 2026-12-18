@@ -18,3 +18,7 @@ zenodo/bb6-cryptid-frontier-v*.zip
 
 # compiled helpers (bbsim.c -> _build/bbsim)
 _build/
+
+# F probes (f_epoch.c, f_real.c)
+/f_epoch
+/f_real
