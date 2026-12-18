@@ -104,6 +104,8 @@ static int setid(int *v, int n) {
 int main(int argc, char **argv) {
     if (argc < 3) { fprintf(stderr, "usage: agE_pds SPEC OUTFILE  (env LWIN, START_T)\n"); return 2; }
     const char *spec = argv[1];
+    if (strlen(spec) != 41) { fprintf(stderr, "bad SPEC (need 41 characters)\n"); return 2; }
+    for (int i = 0; i < 41; i++) { char ch = spec[i]; int k = i % 7; if (k == 6 ? ch != (i == 41 ? 0 : 0x5f) : k == 0 || k == 3 ? !(ch == 0x30 || ch == 0x31 || ch == 0x2d) : k == 1 || k == 4 ? !(ch == 0x4c || ch == 0x52 || ch == 0x2d) : !((ch >= 0x41 && ch <= 0x46) || ch == 0x2d)) { fprintf(stderr, "bad SPEC at %d\n", i); return 2; } }
     for (int f = 0; f < 6; f++) for (int b = 0; b < 2; b++) {
         const char *t = spec + 7 * f + 3 * b; HL[f][b] = t[0] == '-';
         if (!HL[f][b]) { W[f][b] = t[0] - '0'; MV[f][b] = t[1] == 'R' ? 1 : -1; NX[f][b] = t[2] - 'A'; }
