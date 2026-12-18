@@ -1,0 +1,6 @@
+[micro]  X(a,b) -> X(a+2,b-2) on a in 0..56 step 7, b in 3..80 step 11: failures 0
+[end-1]  formula vs K, A = 1..300: failures 0
+[end-2]  X(A,2) == X(A+1,1), A = 0..300: failures 0
+[orbit]  map reproduces K's real left epochs: 5/5
+[iterate] no halt in 3000 macro steps (A has 603 digits)
+No machine decided. No label upgraded.
