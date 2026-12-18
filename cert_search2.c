@@ -14,6 +14,8 @@
  * Every certificate goes through cert_check and cert_simcheck; nothing here is trusted.
  *
  *   ./_build/cert_search2 SPEC K C OUTFILE        -> FOUND n=.. / HALTREACH / TOOBIG
+ *   ./_build/cert_search2 SPEC FILE LFILE RFILE OUTFILE   (side automata from files)
+ *   ./_build/cert_search2 SPEC TAPE AFILE OUTFILE         (tape regex DFA from tape_regex.py; leaks = moves that leave it)
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,6 +26,8 @@
 
 static int W[6][2], MV[6][2], NX[6][2], HL[6][2];
 static int K, C;
+static int (*tapeA)[2]; static int tapeAm; static uint64_t *tapeSets; static int tapeAw;
+static size_t leaks;   /* successors dropped because the tape left the regex */
 
 /* ---------- RLE window DFA (same shape for L and R) ---------- */
 typedef struct { uint8_t n; uint8_t sym[16]; uint8_t len[16]; } Rle;   /* runs oldest..newest */
@@ -60,7 +64,8 @@ static int newstate(int a) { if (nst == capst) { capst = capst ? 2 * capst : 102
 
 int main(int argc, char **argv) {
     if (argc < 5) { fprintf(stderr, "usage: cert_search2 SPEC K C OUT | cert_search2 SPEC FILE LFILE RFILE OUT\n"); return 2; }
-    const char *spec = argv[1]; int fromfile = !strcmp(argv[2], "FILE");
+    const char *spec = argv[1]; int fromfile = !strcmp(argv[2], "FILE"), tapemode = !strcmp(argv[2], "TAPE");
+    if (tapemode) fromfile = 1;
     if (!fromfile) { K = atoi(argv[2]); C = atoi(argv[3]); if (K < 1 || K > 15 || C < 1 || C > 200) return 2; }
     for (int f = 0; f < 6; f++) for (int b = 0; b < 2; b++) {
         const char *t = spec + 7 * f + 3 * b; HL[f][b] = t[0] == '-';
@@ -68,6 +73,34 @@ int main(int argc, char **argv) {
     }
     int n, nR_ = 0; int (*rdR)[2] = NULL;
     if (!fromfile) { build_rle(); n = nrs; }
+    else if (tapemode) {
+        /* TAPE mode: argv[3] = DFA A of the allowed tape contents (tape_regex.py).  L = A itself; R = the
+           deterministic automaton of reversed suffixes: state = set S of A-states from which the rest of the
+           tape (v, read from its far end inward) is accepted; start S0 = accepting set.  A triple
+           (qL, f, b, S) is kept only if A(qL, b) is in S, i.e. the whole tape u b v is allowed. */
+        FILE *F = fopen(argv[3], "r"); int m; if (!F || fscanf(F, "%d", &m) != 1) return 2;
+        static char line[1 << 16]; if (!fgets(line, sizeof line, F) || !fgets(line, sizeof line, F)) { fprintf(stderr, "TAPE: bad accepting line\n"); return 2; }
+        int *Aacc = calloc(m, sizeof(int)); { char *p = line; for (;;) { char *e; long v = strtol(p, &e, 10); if (e == p) break; Aacc[v] = 1; p = e; } }
+        int (*A)[2] = malloc(sizeof(int[2]) * m);
+        for (int i = 0; i < m; i++) if (fscanf(F, "%d %d", &A[i][0], &A[i][1]) != 2) { fprintf(stderr, "TAPE: bad row %d\n", i); return 2; }
+        fclose(F);
+        rd = A; nrs = m; n = m; tapeA = A; tapeAm = m;
+        int aw = (m + 63) / 64; size_t scap = 256, sn = 0; uint64_t *sets = malloc(scap * aw * 8);
+        int (*sd)[2] = malloc(sizeof(int[2]) * scap);
+        uint64_t *cur = calloc(aw, 8);
+        for (int a = 0; a < m; a++) if (Aacc[a]) cur[a >> 6] |= 1ULL << (a & 63);
+        memcpy(sets, cur, aw * 8); sn = 1;
+        for (size_t i = 0; i < sn; i++) for (int x = 0; x < 2; x++) {
+            memset(cur, 0, aw * 8);
+            for (int a = 0; a < m; a++) { int r = A[a][x]; if (sets[i * aw + (r >> 6)] >> (r & 63) & 1) cur[a >> 6] |= 1ULL << (a & 63); }
+            size_t j; for (j = 0; j < sn; j++) if (!memcmp(sets + j * aw, cur, aw * 8)) break;
+            if (j == sn) { if (sn == scap) { scap *= 2; sets = realloc(sets, scap * aw * 8); sd = realloc(sd, sizeof(int[2]) * scap); } memcpy(sets + sn * aw, cur, aw * 8); sn++; if (sn > 200000) { printf("TOOBIG reverse\n"); return 1; } }
+            sd[i][x] = (int)j;
+        }
+        if (sd[0][0] != 0) { fprintf(stderr, "reverse start does not loop on 0\n"); return 2; }
+        rdR = sd; nR_ = (int)sn; tapeSets = sets; tapeAw = aw;
+        if (!(sets[0 + (A[0][0] >> 6)] >> (A[0][0] & 63) & 1)) { printf("TAPE: the blank tape is not allowed by the regex\n"); return 1; }
+    }
     else {   /* side automata from files: "n" then n lines "d0 d1"; state 0 = start, must have d0 = 0 */
         for (int side = 0; side < 2; side++) {
             FILE *F = fopen(argv[3 + side], "r"); int m; if (!F || fscanf(F, "%d", &m) != 1) return 2;
@@ -95,7 +128,8 @@ int main(int argc, char **argv) {
     uint8_t *seen = calloc((N + 7) / 8, 1);
     size_t qcap = 1 << 20, qh = 0, qt = 0; uint64_t *queue = malloc(qcap * 8); uint64_t *par = malloc(qcap * 8); size_t curk = (size_t)-1;
 #define IDX(l, h, r) (((size_t)(l) * 12 + (h)) * (size_t)nR + (r))
-#define PUSH(l, h, r) do { size_t _k = IDX(l, h, r); if (!(seen[_k >> 3] & (1 << (_k & 7)))) { seen[_k >> 3] |= 1 << (_k & 7); if (qt == qcap) { qcap *= 2; queue = realloc(queue, qcap * 8); par = realloc(par, qcap * 8); } par[qt] = curk; queue[qt++] = _k; } } while (0)
+#define TAPEOK(l, h, r) (!tapeA || (tapeSets[(size_t)(r) * tapeAw + (tapeA[l][(h) & 1] >> 6)] >> (tapeA[l][(h) & 1] & 63) & 1))
+#define PUSH(l, h, r) do { if (!TAPEOK(l, h, r)) { leaks++; if (getenv("WITNESS") && leaks <= 5) printf("  leak: from L%d %c%d R%d by rule -> L%d %c%d R%d\n", (int)(curk == (size_t)-1 ? 0 : (queue[curk] / nR) / 12), 'A' + (int)((queue[curk] / nR) % 12) / 2, (int)((queue[curk] / nR) % 12) % 2, (int)(queue[curk] % nR), (int)(l), 'A' + (h) / 2, (h) % 2, (int)(r)); break; } size_t _k = IDX(l, h, r); if (!(seen[_k >> 3] & (1 << (_k & 7)))) { seen[_k >> 3] |= 1 << (_k & 7); if (qt == qcap) { qcap *= 2; queue = realloc(queue, qcap * 8); par = realloc(par, qcap * 8); } par[qt] = curk; queue[qt++] = _k; } } while (0)
     PUSH(0, 0, 0);
     while (qh < qt) {
         curk = qh; size_t k = queue[qh++]; int r = k % nR; size_t t = k / nR; int h = t % 12; int l = (int)(t / 12);
@@ -106,7 +140,7 @@ int main(int argc, char **argv) {
                 printf("\n"); size_t e = curk; int len = 0;
                 while (e != (size_t)-1 && len < 400) { size_t kk = queue[e]; int rr = kk % nR; size_t tt = kk / nR; printf("  L%d %c%d R%d\n", (int)(tt / 12), 'A' + (int)(tt % 12) / 2, (int)(tt % 12) % 2, rr); e = par[e]; len++; }
             }
-            printf("\n"); return 1; }
+            printf(" leaks=%zu\n", leaks); return 1; }
         int w = W[f][b], g = NX[f][b];
         if (MV[f][b] > 0) { int l2 = rd[l][w]; for (int i = pcR[r]; i < pcR[r + 1]; i++) PUSH(l2, 2 * g + pxR[i], pqR[i]); }
         else              { int r2 = rdR[r][w]; for (int i = pcL[l]; i < pcL[l + 1]; i++) PUSH(pqL[i], 2 * g + pxL[i], r2); }
@@ -171,10 +205,10 @@ int main(int argc, char **argv) {
     int *map = malloc(sizeof(int) * ncl), nx = 0; for (int i = 0; i < ncl; i++) map[i] = -1;
     map[cls[0]] = nx++; for (int i = 0; i < nr; i++) if (map[cls[i]] < 0) map[cls[i]] = nx++;
     int *rep = malloc(sizeof(int) * ncl); for (int i = 0; i < nr; i++) rep[map[cls[i]]] = i;
-    FILE *O = fopen(argv[4], "w");
+    FILE *O = fopen((fromfile && !tapemode) ? argv[5] : argv[4], "w");
     fprintf(O, "%s\n%d\n", spec, ncl);
     for (int s = 0; s < ncl; s++) { int q = order[rep[s]]; fprintf(O, "%d", acc[q]); for (int a = 0; a < NL; a++) fprintf(O, " %d", map[cls[rid[dl[q][a]]]]); fprintf(O, "\n"); }
     fclose(O);
-    printf("FOUND n=%d abstract=%zu sides=%d,%d\n", ncl, qt, n, nR);
+    printf("FOUND n=%d abstract=%zu sides=%d,%d leaks=%zu\n", ncl, qt, n, nR, leaks);
     return 0;
 }
