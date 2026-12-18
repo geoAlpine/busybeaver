@@ -50,11 +50,56 @@ static void pnode(FILE *f, const Node *x) {
     fprintf(f, " @"); pset(f, &x->SR);
 }
 static void path(int i) { if (i < 0) return; path(nodes[i].par); printf("  N%d [%s]: ", i, nodes[i].how); pnode(stdout, &nodes[i]); printf("\n"); }
-/* push the word X (listed from the head outward) onto contexts in S: T = { t : t.X in S }, need every s in S hit */
+/* C(s) inside union of C(b), b in B ? (acc2 = zero-saturated acceptance; subset construction) */
+static int acc2[256];
+typedef struct { int a; Set B; } Pr;
+static int incl(int a0, const Set *B0) {
+    static Pr *st = 0; static int cap = 0; int n = 0;
+    if (!cap) { cap = 1 << 16; st = malloc(sizeof(Pr) * cap); }
+    st[n].a = a0; st[n].B = *B0; n++;
+    for (int i = 0; i < n; i++) {
+        Pr p = st[i]; int any = 0; for (int q = 0; q < nq; q++) if (sin_(&p.B, q) && acc2[q]) any = 1;
+        if (acc2[p.a] && !any) return 0;
+        if (!live[p.a]) continue;
+        for (int b = 0; b < 2; b++) {
+            Pr r; r.a = dd[p.a][b]; memset(&r.B, 0, sizeof r.B);
+            for (int q = 0; q < nq; q++) if (sin_(&p.B, q)) sadd(&r.B, dd[q][b]);
+            int seen = 0; for (int j = 0; j < n && !seen; j++) if (st[j].a == r.a && !memcmp(&st[j].B, &r.B, sizeof(Set))) seen = 1;
+            if (!seen) { if (n == cap) return 0; st[n++] = r; }
+        }
+    }
+    return 1;
+}
+static int nlst = 256;
+static double lsz[256];   /* language size: accepted words of length 24 (0-saturated) */
+static void sizes(void) { double a[256], b[256]; for (int q = 0; q < nq; q++) a[q] = acc2[q];
+    for (int L = 0; L < 24; L++) { for (int q = 0; q < nq; q++) b[q] = a[dd[q][0]] + a[dd[q][1]]; memcpy(a, b, sizeof a); }
+    for (int q = 0; q < nq; q++) lsz[q] = a[q]; }
+static int cover(const Set *S, const Set *img) { for (int q = 0; q < nq; q++) if (sin_(S, q) && !sin_(img, q) && !incl(q, img)) return q; return -1; }
+/* push the word X (listed from the head outward) onto contexts in S: choose T with C(S) inside U C(t.X);
+   start from T = { t : C(t.X) inside C(S) }, then drop states greedily while it still covers */
 static int pushw(const Set *S, const char *X, int nx, Set *T) {
-    memset(T, 0, sizeof *T); Set hit; memset(&hit, 0, sizeof hit);
-    for (int t = 0; t < nq; t++) { int s = t; for (int i = 0; i < nx; i++) s = dd[s][(int)X[i]]; if (sin_(S, s)) { sadd(T, t); sadd(&hit, s); } }
-    for (int q = 0; q < nq; q++) if (sin_(S, q) && !sin_(&hit, q)) return q;
+    memset(T, 0, sizeof *T); int f[256];
+    for (int t = 0; t < nq; t++) { int s = t; for (int i = 0; i < nx; i++) s = dd[s][(int)X[i]]; f[t] = s; }
+    for (int t = 0; t < nq; t++) if (live[f[t]] && (sin_(S, f[t]) || incl(f[t], S))) sadd(T, t);
+    Set img; memset(&img, 0, sizeof img); for (int t = 0; t < nq; t++) if (sin_(T, t)) sadd(&img, f[t]);
+    int bad = cover(S, &img);
+    if (bad >= 0) {   /* fall back: also states whose language is larger (less precise) */
+        if (getenv("STRICT")) return bad;
+        int sd = 0; for (int q = 0; q < nq; q++) if (sin_(S, q)) sd = q >= nlst;
+        for (int t = 0; t < nq; t++) if (live[f[t]] && (t >= nlst) == sd) sadd(T, t);
+        memset(&img, 0, sizeof img); for (int t = 0; t < nq; t++) if (sin_(T, t)) sadd(&img, f[t]);
+        bad = cover(S, &img); if (bad >= 0) return bad;
+        if (getenv("VERB")) fprintf(stderr, "imprecise push\n");
+    }
+    int ord[256]; for (int i = 0; i < nq; i++) ord[i] = i;
+    for (int i = 0; i < nq; i++) for (int j = i + 1; j < nq; j++) if (lsz[ord[j]] > lsz[ord[i]]) { int z = ord[i]; ord[i] = ord[j]; ord[j] = z; }
+    for (int oi = 0; oi < nq; oi++) { int t = ord[oi]; if (!sin_(T, t)) continue;
+        Set T2 = *T; T2.w[t >> 6] &= ~(1ULL << (t & 63));
+        Set im2; memset(&im2, 0, sizeof im2); for (int u = 0; u < nq; u++) if (sin_(&T2, u)) sadd(&im2, f[u]);
+        int any = 0; for (int q = 0; q < nq; q++) if (sin_(&T2, q)) any = 1;
+        if (any && cover(S, &im2) < 0) *T = T2;
+    }
     return -1;
 }
 int main(int argc, char **argv) {
@@ -70,10 +115,13 @@ int main(int argc, char **argv) {
     for (int q = 0; q < nq; q++) if (fscanf(df, "%d %d %d", &acc[q], &dd[q][0], &dd[q][1]) != 3) { fprintf(stderr, "dfa row\n"); return 2; }
     fclose(df);
     for (int q = 0; q < nq; q++) live[q] = acc[q];
+    for (int q = 0; q < nq; q++) { int s2 = q; acc2[q] = 0; for (int k = 0; k <= nq; k++) { if (acc[s2]) acc2[q] = 1; s2 = dd[s2][0]; } }
+    sizes(); if (getenv("LSTATES")) nlst = atoi(getenv("LSTATES"));
     for (int ch = 1; ch;) { ch = 0; for (int q = 0; q < nq; q++) if (!live[q] && (live[dd[q][0]] || live[dd[q][1]])) live[q] = ch = 1; }
     Set SL0, SR0; memset(&SL0, 0, sizeof SL0); memset(&SR0, 0, sizeof SR0);
-    for (char *p = strtok(argv[5], ","); p; p = strtok(0, ",")) sadd(&SL0, atoi(p));
-    for (char *p = strtok(argv[6], ","); p; p = strtok(0, ",")) sadd(&SR0, atoi(p));
+    int ordL[256], nol = 0, ordR[256], nor = 0;
+    for (char *p = strtok(argv[5], ","); p; p = strtok(0, ",")) { sadd(&SL0, atoi(p)); ordL[nol++] = atoi(p); }
+    for (char *p = strtok(argv[6], ","); p; p = strtok(0, ",")) { sadd(&SR0, atoi(p)); ordR[nor++] = atoi(p); }
     /* the configuration after START */
     long S = 1L << 24; unsigned char *tp = calloc(2 * S, 1); long p = S, lo = S, hi = S; int st = 0;
     for (long long i = 0; i < START; i++) {
@@ -86,10 +134,20 @@ int main(int argc, char **argv) {
     long r1 = p + K; if (r1 > hi) r1 = hi;
     for (long u = p; u <= r1; u++) x.R[x.nr++] = tp[u];
     x.SL = SL0; x.SR = SR0;
+    if (getenv("KGRAM")) {   /* agH_learn KGRAM numbering: the state is the k-1 window cells next to the context */
+        int k = atoi(getenv("KGRAM")), n1 = 1 << (k - 1); unsigned bl = 0, br = 0;
+        if (x.nl < k - 1 || x.nr < k - 1) { printf("window shorter than k-1\n"); return 1; }
+        for (int j = x.nl - 1; j >= x.nl - (k - 1); j--) bl = (bl << 1) | x.L[x.nl - 1 - (x.nl - 1 - j)];
+        bl = 0; for (int j = 0; j < k - 1; j++) bl = (bl << 1) | x.L[x.nl - 1 - (x.nl - (k - 1)) - j + 0 * j];
+        /* reading outward from the head the window L cells are L[nl-1], ..., L[0]; the last k-1 read are L[k-2] .. L[0] */
+        bl = 0; for (int j = k - 2; j >= 0; j--) bl = (bl << 1) | x.L[j];
+        br = 0; for (int j = x.nr - (k - 1); j < x.nr; j++) br = (br << 1) | x.R[j];
+        memset(&SL0, 0, sizeof SL0); memset(&SR0, 0, sizeof SR0); sadd(&SL0, 1 + bl); sadd(&SR0, 1 + n1 + br); x.SL = SL0; x.SR = SR0;
+    }
     /* "auto" sets: the first state (from the listed ones) that accepts the actual context */
-    if (getenv("AUTOSET")) { Set a, b; memset(&a, 0, sizeof a); memset(&b, 0, sizeof b);
-      for (int q = 0; q < nq; q++) if (sin_(&SL0, q) && !a.w[0] && !a.w[1] && !a.w[2] && !a.w[3]) { int s = q; for (long u = l0 - 1; u >= lo; u--) s = dd[s][tp[u]]; if (acc[s]) sadd(&a, q); }
-      for (int q = 0; q < nq; q++) if (sin_(&SR0, q) && !b.w[0] && !b.w[1] && !b.w[2] && !b.w[3]) { int s = q; for (long u = r1 + 1; u <= hi; u++) s = dd[s][tp[u]]; if (acc[s]) sadd(&b, q); }
+    if (getenv("AUTOSET")) { Set a, b; memset(&a, 0, sizeof a); memset(&b, 0, sizeof b); int fa = 0, fb = 0;
+      for (int i = 0; i < nol && !fa; i++) { int q = ordL[i], s = q; for (long u = l0 - 1; u >= lo; u--) s = dd[s][tp[u]]; if (acc[s]) { sadd(&a, q); fa = 1; } }
+      for (int i = 0; i < nor && !fb; i++) { int q = ordR[i], s = q; for (long u = r1 + 1; u <= hi; u++) s = dd[s][tp[u]]; if (acc[s]) { sadd(&b, q); fb = 1; } }
       SL0 = a; SR0 = b; x.SL = a; x.SR = b; }
     /* do the contexts at START lie in C(SL), C(SR)? (blank beyond) */
     { int okL = 0, okR = 0;
