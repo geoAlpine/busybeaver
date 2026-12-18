@@ -104,3 +104,19 @@ APPLY CH3 n:=m
 STEP 3
 APPLY WL n:=5m+4
 END
+# OVF (overflow, added for the epoch map): the leftmost run 1^(2n+2) is all that is left of the left zone.
+#   $ 1^(2n+2) [B0] 1^2 0^2  ->  $ 11 (01)^(n+1) [B0] 1^3      (R2 to the blank, then XE)
+RULE OVF DIRECT
+P B $ 11^n+1 | 0 11 0 0
+Q B $ 11 01^n+1 | 0 111
+APPLY R2 n:=2n+2
+APPLY XE n:=n+1
+END
+# CYN (one cycle of the normal frame, R2 then XO; the case where the pending gap is 0^5): the popped run is 1^(2n+1)
+#   0 1^(2n+1) [B0] 1^2 0 (0^4 1)^m 0^5  ->  11 (01)^n [B0] 1^2 0^(5m+5) 1   (here (0^4 1)^m starts with the rest of the 0^5)
+RULE CYN DIRECT
+P B 0 1 11^n | 0 11 0 00001^m 00000
+Q B 11 01^n | 0 11 0^5m+5 1
+APPLY R2 n:=2n+1
+APPLY XO
+END

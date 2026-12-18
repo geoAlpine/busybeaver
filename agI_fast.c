@@ -80,10 +80,16 @@ static void runfast(int maxev){
   for(int ev=0; ev<maxev; ev++){
     I sx=0, sk=0; int ovf, mt;
     if(frame==0){
+      if(getenv("BITS")){ /* T bits s_i (L, without leftmost), U bits t_i (D) */
+        printf("  T bits:"); long acc=0; for(int q=nL-1;q>=1;q--){ long sbit=acc+L[q]; printf(" %ld",sbit); acc=sbit+1; } 
+        printf(" | U bits:"); acc=0; for(int q=0;q<nD;q++){ long tb=acc+DF(q); printf(" %ld",tb); acc=tb+1; } printf("\n"); }
+      if(getenv("DUMP")){ printf("  epoch start L:"); for(int q=0;q<nL;q++) printf(" %ld",L[q]); printf(" | D(front first):"); for(int q=0;q<nD;q++) printf(" %ld",DF(q)); printf("\n"); }
       I n=Ladv(INF,&sx,&ovf); if(big){ printf("numbers too big (L)\n"); return; }
       I n2=Radv(n,&sk,&mt); if(big){ printf("numbers too big (R)\n"); return; } if(mt||n2!=n){ printf("R stopped in normal frame?\n"); return; }
       steps+=4*sx+10*sk+26*n; cyc+=n;
-      long b=L[0]; long d= nD>0? DF(0) : -1; I st0=steps; cycle(); nov++;
+      long b=L[0]; long d= nD>0? DF(0) : -1; I st0=steps;
+      if(getenv("DUMP")){ printf("  at overflow D:"); for(int q=0;q<nD;q++) printf(" %ld",DF(q)); printf("\n"); }
+      cycle(); nov++;
       printf("overflow %d: j=%ld d=%ld  (P1 at step ",nov,b/2,d); pI(st0+2*b+15); printf(", cycles "); pI(cyc); printf(")  nD=%d\n",nD);
     } else {
       saveL(); saveD();
