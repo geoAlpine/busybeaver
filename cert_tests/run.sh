@@ -14,5 +14,7 @@ check t7_halts2.txt "FAIL C4"
 check t9_start_good.txt PASS\ 1RA1RA_------_------_------_------_------
 check t10_start_halts.txt "FAIL C1"
 check t11_start_notacc.txt "FAIL C1"
+check t12_trailing.txt "FAIL format:"
+check t13_separator.txt "FAIL format:"
 for f in t1_good t8_leftgood t9_start_good; do r=$(./_build/cert_simcheck cert_tests/$f.txt 100000 | cut -d' ' -f1); [ "$r" = OK ] && ok=$((ok+1)) || { bad=$((bad+1)); echo "SIM MISMATCH $f"; }; done
 echo "cert self-test: ok $ok, mismatches $bad"; [ $bad = 0 ]

@@ -59,6 +59,7 @@ int main(int argc, char **argv) {
     char spec[128];
     if (fscanf(F, "%127s %d", spec, &n) != 2 || n < 1 || n > (1 << 16)) return fail("format: header");
     if (strlen(spec) != 41) return fail("format: spec length");
+    for (int f = 0; f < 5; f++) if (spec[7 * f + 6] != '_') return fail("format: spec separators");   /* audit J */
     for (int f = 0; f < 6; f++)
         for (int b = 0; b < 2; b++) {
             const char *t = spec + 7 * f + 3 * b;
@@ -74,6 +75,7 @@ int main(int argc, char **argv) {
         for (int a = 0; a < NL; a++)
             if (fscanf(F, "%d", &dl[q][a]) != 1 || dl[q][a] < 0 || dl[q][a] >= n) return fail("format: transition");
     }
+    { char extra[8]; if (fscanf(F, "%7s", extra) == 1) return fail("format: trailing text after the rows"); }   /* audit J */
     fclose(F);
 
     /* reachability: P0 = states reachable from 0 by {0,1}*;  P1 = reachable by {0,1}* h {0,1}* */
@@ -86,6 +88,7 @@ int main(int argc, char **argv) {
 
     /* inclusion relation over {0,1}-suffixes: greatest fixpoint */
     incl = malloc((size_t)n * n);
+    if (!incl || !P0 || !P1 || !stack) return fail("out of memory");
     for (int x = 0; x < n; x++) for (int y = 0; y < n; y++) incl[(size_t)x * n + y] = !(acc[x] && !acc[y]);
     for (int changed = 1; changed;) {
         changed = 0;
