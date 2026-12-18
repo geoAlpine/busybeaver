@@ -24,3 +24,6 @@ _build/
 /f_real
 /tcounter_follow
 /tcounter_window
+/tcounter_step
+/tcounter_dump
+/tcounter_detach
