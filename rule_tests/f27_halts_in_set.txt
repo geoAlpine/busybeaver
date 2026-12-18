@@ -1,0 +1,23 @@
+SPEC 1LA---_------_------_------_------_------
+FORM Y
+F A $ (0|1)^n | 0
+SPLITVAR n Z S
+FORM Z
+F A $ | 0
+GO
+STEP 1
+TO Y n:=0
+FORM S
+F A $ (0|1)^n+1 | 0
+SPLITW L 0 S0 S1
+FORM S0
+F A $ (0|1)^n 0 | 0
+GO
+STEP 1
+TO Y
+FORM S1
+F A $ (0|1)^n 1 | 0
+GO
+STEP 2
+TO Y
+INIT Y START 0 AT n=0

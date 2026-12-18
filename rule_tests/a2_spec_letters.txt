@@ -1,0 +1,8 @@
+SPEC 1RZ0RA_------_------_------_------_------
+# 'Z' (standard halt-state letter) is not validated: NX=25 reads past the tables
+RULE X DIRECT
+P A $ | $
+Q A $ | $
+STEP 3
+END
+CYCLE X START 0 AT NEXT

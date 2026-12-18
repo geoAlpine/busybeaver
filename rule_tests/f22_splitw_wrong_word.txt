@@ -1,0 +1,15 @@
+SPEC 1LA1LA_------_------_------_------_------
+FORM S
+F A (00|11)^n+1 | 0
+SPLITW L 0 S0 S1
+FORM S0
+F A (00|11)^n 00 | 0
+GO
+STEP 1
+TO S0
+FORM S1
+F A (00|11)^n 01 | 0
+GO
+STEP 1
+TO S0
+INIT S START 0 AT n=0

@@ -1,0 +1,17 @@
+# 1RA1RA: runs right over any tape; the cells behind the head are absorbed into (0|1)^n by inclusion
+# ((W)^n w inside (W)^(n+1)).
+SPEC 1RA1RA_------_------_------_------_------
+FORM X
+F A (0|1)^n |
+SPLIT R X0 X1
+FORM X0
+F A (0|1)^n | 0
+GO
+STEP 1
+TO X n:=n+1
+FORM X1
+F A (0|1)^n | 1
+GO
+STEP 1
+TO X n:=n+1
+INIT X START 4 AT n=4

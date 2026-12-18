@@ -1,0 +1,65 @@
+# 1LA1LA: runs left over ANY tape forever.  The left window holds (0|1)^n (any n cells); the head peels one
+# word with SPLITVAR + SPLITW; when n = 0 it splits the unknown cell.  Set blocks (W)^e, round 5 (agent H).
+SPEC 1LA1LA_------_------_------_------_------
+FORM Y
+F A (0|1)^n |
+SPLIT R Y0 Y1
+FORM Y0
+F A (0|1)^n | 0
+SPLITVAR n Z0 S0
+FORM Y1
+F A (0|1)^n | 1
+SPLITVAR n Z1 S1
+FORM Z0
+F A | 0
+SPLIT L Z00 Z01
+FORM Z1
+F A | 1
+SPLIT L Z10 Z11
+FORM Z00
+F A 0 | 0
+GO
+STEP 1
+TO Y n:=0
+FORM Z01
+F A 1 | 0
+GO
+STEP 1
+TO Y n:=0
+FORM Z10
+F A 0 | 1
+GO
+STEP 1
+TO Y n:=0
+FORM Z11
+F A 1 | 1
+GO
+STEP 1
+TO Y n:=0
+FORM S0
+F A (0|1)^n+1 | 0
+SPLITW L 0 S00 S01
+FORM S1
+F A (0|1)^n+1 | 1
+SPLITW L 0 S10 S11
+FORM S00
+F A (0|1)^n 0 | 0
+GO
+STEP 1
+TO Y
+FORM S01
+F A (0|1)^n 1 | 0
+GO
+STEP 1
+TO Y
+FORM S10
+F A (0|1)^n 0 | 1
+GO
+STEP 1
+TO Y
+FORM S11
+F A (0|1)^n 1 | 1
+GO
+STEP 1
+TO Y
+INIT Y START 3 AT n=0
