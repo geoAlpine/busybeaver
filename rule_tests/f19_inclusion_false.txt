@@ -1,0 +1,15 @@
+# Broken on purpose: state 3 now allows the context 1 0 0 ... and also 0 0 ...  (C(3) = 1? 0*), so after
+# one step, 1 + old must lie in C(3), i.e. old in C(delta(3,1)) = C(1) = 0*; but old may be 1 0 0 ...
+# (C(3) is not inside C(1)).  The inclusion check must refuse.
+SPEC 1RA---_------_------_------_------_------
+DFA 4
+1 1 0
+1 1 2
+0 2 2
+1 1 1
+FORM Y
+F A @3 | $
+GO
+STEP 1
+TO Y
+INIT Y START 0 AT

@@ -93,6 +93,13 @@
  *       the values e takes; eventually periodic, so finite); the check is, for every such f: if the old
  *       context was blank, f(t) is accepting for some t in T; if it was in C(S), S is inside f(T) (then for
  *       c in C(s), s = f(t): X c is in C(t)).  An old context that was unknown cannot be moved into an @.
+ *       (Since 2026-12-18 evening, coordinator: the GO check uses language inclusion instead of S inside f(T).
+ *       Let acc'(q) = some 0^k leads from q to an accepting state; then C(q) = { u 0 0 ... : acc'(delta(q,u)) }
+ *       (zero-closure makes "some prefix accepted" equal to "acc' after a finite prefix"), and for a finite
+ *       word X:  X c in C(t)  <=>  c in C(f(t)).  So the condition is exactly: for every f and every s in S,
+ *       C(s) is inside the union over t in T of C(f(t)), i.e. every u with acc'(delta(s,u)) has some t with
+ *       acc'(delta(f(t),u)).  This is decided by a subset construction over pairs (delta(s,u), {delta(f(t),u)});
+ *       past a size cap the checker refuses.  For a blank old context: some t in T with acc'(f(t)).)
  *       EMPTY: from the states of an @ set no accepting state is reachable, so C(set) is empty and the form
  *       has no member.  INIT: the context of the reached configuration is blank.
  */
@@ -234,6 +241,29 @@ static int ptok(const char *t, It *x) {
 }
 /* the context DFA (one per file): states 0..nq-1, read AWAY from the head; zero-closed (checked) */
 static int nq, qacc[MAXQ], qd[MAXQ][2];
+static int qacc2[MAXQ];   /* acc'(q): some 0^k (k >= 0) leads from q to an accepting state; C(q) = { u 0^w : acc'(delta(q,u)) } */
+static void zsat(void) { for (int q = 0; q < nq; q++) { int r = q; qacc2[q] = 0; for (int k = 0; k <= nq; k++) { if (qacc[r]) { qacc2[q] = 1; break; } r = qd[r][0]; } } }
+/* is C(s) inside the union of C(b) for b in B?  subset construction over (a, set of b); refuses (0) past a cap */
+static int incl(int s, const unsigned char *B0) {
+    typedef struct { int a; unsigned char b[MAXQ]; } Nd;
+    int cap = 4096, n = 0, h = 0; Nd *v = malloc(sizeof(Nd) * cap); if (!v) exit(3);
+    v[n].a = s; memcpy(v[n].b, B0, nq); n++;
+    while (h < n) {
+        Nd cu = v[h++];
+        int any = 0; for (int q = 0; q < nq; q++) if (cu.b[q] && qacc2[q]) any = 1;
+        if (qacc2[cu.a] && !any) { free(v); return 0; }
+        for (int x = 0; x < 2; x++) {
+            Nd nx; memset(&nx, 0, sizeof nx); nx.a = qd[cu.a][x];
+            for (int q = 0; q < nq; q++) if (cu.b[q]) nx.b[qd[q][x]] = 1;
+            int seen = 0; for (int i = 0; i < n && !seen; i++) if (v[i].a == nx.a && !memcmp(v[i].b, nx.b, nq)) seen = 1;
+            if (seen) continue;
+            if (n == 20000) { free(v); return 0; }
+            if (n == cap) { cap *= 2; v = realloc(v, sizeof(Nd) * cap); if (!v) exit(3); }
+            v[n++] = nx;
+        }
+    }
+    free(v); return 1;
+}
 static int qin(const QSet S, int q) { return S[q >> 6] >> (q & 63) & 1; }
 static void qadd(QSet S, int q) { S[q >> 6] |= 1ULL << (q & 63); }
 static int pqset(const char *s, QSet S) {      /* "0,3,5" */
@@ -330,7 +360,8 @@ static int apply(Cf *c, const Rule *r, const Ex S[NV]) {
 
 /* ---- closed sets of forms ---- */
 typedef struct { char name[64]; Cf F; int line, just, z0, z1; } Form;   /* z0/z1: zero-step edges (-1 none) */
-static Form forms[512]; static int nforms, initline = -1;
+#define MAXF 8192
+static Form forms[MAXF]; static int nforms, initline = -1;
 static int formidx(const char *n) { for (int i = 0; i < nforms; i++) if (!strcmp(forms[i].name, n)) return i; return -1; }
 static Cf fsub(const Cf *c, const Ex S[NV]) { Cf o; subst(c, S, &o); return o; }
 /* ---- contexts in a regular language (the DFA) ----
@@ -374,10 +405,10 @@ static int ctxok(const Side *X, int j, int kind, const QSet fset, const QSet gse
     int ok = 1;
     for (int a = 0; a < T.n && ok; a++) {
         const unsigned char *t = T.v + (size_t)a * nq;
-        if (kind == 1) { int any = 0; for (int g = 0; g < nq; g++) if (qin(gset, g) && qacc[t[g]]) any = 1; ok = any; }
-        else {
-            QSet img = {0}; for (int g = 0; g < nq; g++) if (qin(gset, g)) qadd(img, t[g]);
-            for (int q = 0; q < nq; q++) if (qin(fset, q) && !qin(img, q)) ok = 0;
+        if (kind == 1) { int any = 0; for (int g = 0; g < nq; g++) if (qin(gset, g) && qacc2[t[g]]) any = 1; ok = any; }
+        else {   /* every old context c in C(S): X c in C(T)  <=>  c in the union of C(f(t)), t in T */
+            unsigned char img[MAXQ]; memset(img, 0, sizeof img); for (int g = 0; g < nq; g++) if (qin(gset, g)) img[t[g]] = 1;
+            for (int q = 0; q < nq && ok; q++) if (qin(fset, q) && !img[q] && !incl(q, img)) ok = 0;
         }
     }
     free(T.v); free(U.v); free(I.v);
@@ -550,13 +581,13 @@ static int checkforms(void) {
     int *col = calloc(nforms, sizeof(int));
     for (int r = 0; r < nforms; r++) {
         if (col[r]) continue;
-        int stk[1024], it[1024], sp = 0; stk[0] = r; it[0] = 0; col[r] = 1;
+        static int stk[MAXF], it[MAXF]; int sp = 0; stk[0] = r; it[0] = 0; col[r] = 1;
         while (sp >= 0) {
             int u = stk[sp], nx = -1;
             if (it[sp] == 0) { it[sp] = 1; nx = forms[u].z0; } else if (it[sp] == 1) { it[sp] = 2; nx = forms[u].z1; } else { col[u] = 2; sp--; continue; }
             if (nx < 0) continue;
             if (col[nx] == 1) { lineno = forms[nx].line + 1; free(col); FAILX("a cycle of steps that may make 0 machine steps through form %s", forms[nx].name); }
-            if (col[nx] == 0) { if (sp == 1023) { free(col); FAILX("forms too deep"); } col[nx] = 1; stk[++sp] = nx; it[sp] = 0; }
+            if (col[nx] == 0) { if (sp == MAXF - 1) { free(col); FAILX("forms too deep"); } col[nx] = 1; stk[++sp] = nx; it[sp] = 0; }
         }
     }
     free(col);
@@ -642,10 +673,11 @@ int main(int argc, char **argv) {
                 if ((qacc[q] != 0 && qacc[q] != 1) || qd[q][0] < 0 || qd[q][0] >= nq || qd[q][1] < 0 || qd[q][1] >= nq) { snprintf(why, sizeof why, "DFA row"); goto bad; }
             }
             for (int q = 0; q < nq; q++) if (qacc[q] && !qacc[qd[q][0]]) { snprintf(why, sizeof why, "DFA is not zero-closed: %d accepts, its 0-successor does not", q); goto bad; }
+            zsat();
             cur++; continue;
         }
         if (!strcmp(tok[0], "FORM")) {
-            if (nforms == 512 || nt != 2 || strlen(tok[1]) > 63) { snprintf(why, sizeof why, "FORM name"); goto bad; }
+            if (nforms == MAXF || nt != 2 || strlen(tok[1]) > 63) { snprintf(why, sizeof why, "FORM name"); goto bad; }
             Form *f = &forms[nforms]; memset(f, 0, sizeof *f); strcpy(f->name, tok[1]); f->line = cur;
             for (int i = 0; i < nforms; i++) if (!strcmp(forms[i].name, f->name)) { snprintf(why, sizeof why, "duplicate form %s", f->name); goto bad; }
             cur++; lineno = cur + 1;

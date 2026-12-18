@@ -34,5 +34,7 @@ check f14_not_zero_closed.txt "FAIL line 7: DFA is not zero-closed"
 check f15_split_child_set.txt "FAIL line 10: SPLIT: the context of child Y0 is not implied by Y"
 check f16_good_parity.txt "PASS 1RB---_1RA---_------_------_------_------ (non-halting, 9 forms)"
 check f17_parity_lost.txt "FAIL line 38: GO of W0 does not end in form Bf"
+check f18_inclusion_good.txt "PASS 1RA---_------_------_------_------_------ (non-halting, 1 forms)"
+check f19_inclusion_false.txt "FAIL line 14: GO of Y does not end in form Y"
 echo "rule self-test: ok $ok, mismatches $bad"
 [ $bad -eq 0 ]

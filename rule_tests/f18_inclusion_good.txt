@@ -1,0 +1,15 @@
+# 1RA---: the left context only ever holds 1s.  States 0 and 3 of this (non-minimal) DFA accept the same
+# contexts 1* 0 0 ...; after one step the context 1 + old (old in C(3)) lies in C(0) = C(3), which the
+# checker sees only by LANGUAGE INCLUSION (3 is not delta(3,1) = 0).
+SPEC 1RA---_------_------_------_------_------
+DFA 4
+1 1 0
+1 1 2
+0 2 2
+1 1 0
+FORM Y
+F A @3 | $
+GO
+STEP 1
+TO Y
+INIT Y START 0 AT
