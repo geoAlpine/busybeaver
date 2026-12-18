@@ -29,3 +29,5 @@ _build/
 /tcounter_detach
 /tcounter_sweep
 /tcounter_inc
+/tcounter_pass
+/tcounter_passes
