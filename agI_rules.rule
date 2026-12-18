@@ -120,3 +120,28 @@ Q B 11 01^n | 0 11 0^5m+5 1
 APPLY R2 n:=2n+1
 APPLY XO
 END
+# ---- composite rules: one whole transition of the cycle-level model (round 5) ----
+# CYS (one cycle of the shifted frame, R3 then XE): the popped run is 1^(2n+1)
+#   0 1^(2n+1) [B0] 1^3 (0^4 1)^m 0^5  ->  11 (01)^n [B0] 1^3 0^(5m+4) 1
+RULE CYS DIRECT
+P B 0 1 11^n | 0 111 00001^m 00000
+Q B 11 01^n | 0 111 0^5m+4 1
+APPLY R3 n:=2n+1
+APPLY XE
+END
+# MTO (MT with an odd number 2m+1 of 4-gaps before the defect 0^3 1, then XE): the next gap becomes the defect
+#   [B0] 1^3 (0^4 1)^(2m+1) 0^3 1 0  ->  1111 (01)^(5m+3) [B0] 1^3
+RULE MTO DIRECT
+P B | 0 111 00001^2m+1 0001 0
+Q B 1111 01^5m+3 | 0 111
+APPLY MT m:=2m+1
+APPLY XE n:=5m+3
+END
+# MTE (MT with an even number 2m of 4-gaps before the defect, then XO): back to the normal frame
+#   [B0] 1^3 (0^4 1)^(2m) 0^3 1 (0^4 1)^n 0^5  ->  1111 (01)^(5m) [B0] 1^2 0^(5n+5) 1
+RULE MTE DIRECT
+P B | 0 111 00001^2m 0001 00001^n 00000
+Q B 1111 01^5m | 0 11 0^5n+5 1
+APPLY MT m:=2m
+APPLY XO n:=5m m:=n
+END
