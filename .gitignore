@@ -22,3 +22,5 @@ _build/
 # F probes (f_epoch.c, f_real.c)
 /f_epoch
 /f_real
+/tcounter_follow
+/tcounter_window
