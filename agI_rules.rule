@@ -1,0 +1,106 @@
+# agI_rules.rule (agent I, 2026-12-18): the macro rules of candidate 4, proved for all parameters.
+# Every sweep start -> next sweep start transition of the orbit from step 100 to 3e8 is one of
+# R2, R3, XE, XO, MT below (checked in C: agI_macro.c).  No CYCLE / FORMs: this file only proves rules.
+SPEC 1RB0RF_1RC1LB_1LD1RE_1LB0LD_1RF0RC_1RA---
+# B walks left over 1^n and stops on the 0 (B1 = 1LB)
+RULE WL INDUCTION n
+P B 0 1^n | 1
+Q B | 0 1^n+1
+BASE
+STEP 1
+INDSTEP
+STEP 1
+APPLY WL
+END
+# C/E sweep: C keeps a 1, E clears the next one (C1 = 1RE, E1 = 0RC)
+RULE SW INDUCTION n
+P C | 11^n
+Q C 10^n |
+BASE
+INDSTEP
+STEP 2
+APPLY SW
+END
+# the same sweep entered in state E (E1 = 0RC, C1 = 1RE)
+RULE SWE INDUCTION n
+P E | 11^n
+Q E 01^n |
+BASE
+INDSTEP
+STEP 2
+APPLY SWE
+END
+# E.F.A.B.C chain fills a gap of exactly 4 and passes its 1 (E0 1RF, F0 1RA, A0 1RB, B0 1RC, C1 1RE)
+RULE CH INDUCTION n
+P E | 0000 10000^n
+Q E 11111^n | 0000
+BASE
+INDSTEP
+STEP 5
+APPLY CH
+END
+# the same chain, written for a run of 4-gaps that ends in a gap of 3
+RULE CH3 INDUCTION n
+P E | 00001^n 0001
+Q E 11111^n | 0001
+BASE
+INDSTEP
+STEP 5
+APPLY CH3
+END
+# D erases 1s leftward (D1 = 0LD) and stops on the 0
+RULE ER INDUCTION n
+P D 0 1^n | 1
+Q D | 0 0^n+1
+BASE
+STEP 1
+INDSTEP
+STEP 1
+APPLY ER
+END
+# R2:  0 1^n [B0] 1^2 0  ->  [B0] 1^(n+4)            (the gap loses one 0)
+RULE R2 DIRECT
+P B 0 1^n | 0 11 0
+Q B | 0 1^n+4
+STEP 5
+APPLY WL n:=n+1
+END
+# R3:  0 1^n [B0] 1^3 (0^4 1)^m 0^5  ->  [B0] 1^(n+3) 0^(5m+5) 1
+RULE R3 DIRECT
+P B 0 1^n | 0 111 00001^m 00000
+Q B | 0 1^n+3 0^5m+5 1
+STEP 4
+APPLY CH n:=m
+STEP 5
+APPLY ER n:=5m+4
+STEP 1
+APPLY WL n:=n+1
+END
+# XE:  [B0] 1^(2n+4) 0  ->  11 (01)^n [B0] 1^3          (the gap loses one 0)
+RULE XE DIRECT
+P B | 0 11^n+2 0
+Q B 11 01^n | 0 111
+STEP 1
+APPLY SW n:=n+2
+STEP 3
+END
+# XO:  [B0] 1^(2n+5) (0^4 1)^m 0^5  ->  11 (01)^n [B0] 1^2 0^(5m+5) 1
+RULE XO DIRECT
+P B | 0 11^n+2 1 00001^m 00000
+Q B 11 01^n | 0 11 0^5m+5 1
+STEP 6
+APPLY SWE
+APPLY CH n:=m
+STEP 5
+APPLY ER n:=5m+4
+STEP 2
+END
+# MT (the chain meets a gap of 3):  [B0] 1^3 (0^4 1)^m 0^3 1  ->  11 [B0] 1^(5m+5)
+RULE MT DIRECT
+P B | 0 111 00001^m 0001
+Q B 11 | 0 1^5m+5
+STEP 4
+APPLY CH3 n:=m
+STEP 3
+APPLY WL n:=5m+4
+END
