@@ -59,34 +59,57 @@ static int nst, capst; static int *acc; static int (*dl)[NL];
 static int newstate(int a) { if (nst == capst) { capst = capst ? 2 * capst : 1024; acc = realloc(acc, capst * sizeof *acc); dl = realloc(dl, capst * sizeof *dl); } acc[nst] = a; for (int i = 0; i < NL; i++) dl[nst][i] = -1; return nst++; }
 
 int main(int argc, char **argv) {
-    if (argc < 5) { fprintf(stderr, "usage: cert_search2 SPEC K C OUT\n"); return 2; }
-    const char *spec = argv[1]; K = atoi(argv[2]); C = atoi(argv[3]);
-    if (K < 1 || K > 15 || C < 1 || C > 200) return 2;
+    if (argc < 5) { fprintf(stderr, "usage: cert_search2 SPEC K C OUT | cert_search2 SPEC FILE LFILE RFILE OUT\n"); return 2; }
+    const char *spec = argv[1]; int fromfile = !strcmp(argv[2], "FILE");
+    if (!fromfile) { K = atoi(argv[2]); C = atoi(argv[3]); if (K < 1 || K > 15 || C < 1 || C > 200) return 2; }
     for (int f = 0; f < 6; f++) for (int b = 0; b < 2; b++) {
         const char *t = spec + 7 * f + 3 * b; HL[f][b] = t[0] == '-';
         if (!HL[f][b]) { W[f][b] = t[0] - '0'; MV[f][b] = t[1] == 'R' ? 1 : -1; NX[f][b] = t[2] - 'A'; }
     }
-    build_rle();
-    int n = nrs;   /* L and R share the automaton; start state 0 */
-    /* predecessor lists */
-    int *pc = calloc(n + 1, sizeof(int)); for (int q = 0; q < n; q++) for (int x = 0; x < 2; x++) pc[rd[q][x] + 1]++;
-    for (int q = 0; q < n; q++) pc[q + 1] += pc[q];
-    int *pq = malloc(sizeof(int) * 2 * n), *px = malloc(sizeof(int) * 2 * n), *fill = calloc(n, sizeof(int));
-    for (int q = 0; q < n; q++) for (int x = 0; x < 2; x++) { int r = rd[q][x]; int k = pc[r] + fill[r]++; pq[k] = q; px[k] = x; }
-    size_t N = (size_t)n * 12 * n;
+    int n, nR_ = 0; int (*rdR)[2] = NULL;
+    if (!fromfile) { build_rle(); n = nrs; }
+    else {   /* side automata from files: "n" then n lines "d0 d1"; state 0 = start, must have d0 = 0 */
+        for (int side = 0; side < 2; side++) {
+            FILE *F = fopen(argv[3 + side], "r"); int m; if (!F || fscanf(F, "%d", &m) != 1) return 2;
+            int (*t)[2] = malloc(sizeof(int[2]) * m);
+            for (int i = 0; i < m; i++) if (fscanf(F, "%d %d", &t[i][0], &t[i][1]) != 2) return 2;
+            fclose(F);
+            if (t[0][0] != 0) { fprintf(stderr, "side %d: start must loop on 0\n", side); return 2; }
+            if (side == 0) { rd = t; nrs = m; } else { rdR = t; nR_ = m; }
+        }
+        n = nrs;
+    }
+    if (!rdR) { rdR = rd; nR_ = n; }
+    int nR = nR_;
+    /* predecessor lists: L (rd, n states) and R (rdR, nR states) */
+    int *pcL = calloc(n + 1, sizeof(int)), *pqL = malloc(sizeof(int) * 2 * n), *pxL = malloc(sizeof(int) * 2 * n);
+    int *pcR = calloc(nR + 1, sizeof(int)), *pqR = malloc(sizeof(int) * 2 * nR), *pxR = malloc(sizeof(int) * 2 * nR);
+    { for (int q = 0; q < n; q++) for (int x = 0; x < 2; x++) pcL[rd[q][x] + 1]++;
+      for (int q = 0; q < n; q++) pcL[q + 1] += pcL[q];
+      int *fill = calloc(n, sizeof(int)); for (int q = 0; q < n; q++) for (int x = 0; x < 2; x++) { int r = rd[q][x]; int k = pcL[r] + fill[r]++; pqL[k] = q; pxL[k] = x; } free(fill); }
+    { for (int q = 0; q < nR; q++) for (int x = 0; x < 2; x++) pcR[rdR[q][x] + 1]++;
+      for (int q = 0; q < nR; q++) pcR[q + 1] += pcR[q];
+      int *fill = calloc(nR, sizeof(int)); for (int q = 0; q < nR; q++) for (int x = 0; x < 2; x++) { int r = rdR[q][x]; int k = pcR[r] + fill[r]++; pqR[k] = q; pxR[k] = x; } free(fill); }
+    size_t N = (size_t)n * 12 * nR;
     if (N > (size_t)6e9) { printf("TOOBIG\n"); return 1; }
     uint8_t *seen = calloc((N + 7) / 8, 1);
-    size_t qcap = 1 << 20, qh = 0, qt = 0; uint64_t *queue = malloc(qcap * 8);
-#define IDX(l, h, r) (((size_t)(l) * 12 + (h)) * (size_t)n + (r))
-#define PUSH(l, h, r) do { size_t _k = IDX(l, h, r); if (!(seen[_k >> 3] & (1 << (_k & 7)))) { seen[_k >> 3] |= 1 << (_k & 7); if (qt == qcap) { qcap *= 2; queue = realloc(queue, qcap * 8); } queue[qt++] = _k; } } while (0)
+    size_t qcap = 1 << 20, qh = 0, qt = 0; uint64_t *queue = malloc(qcap * 8); uint64_t *par = malloc(qcap * 8); size_t curk = (size_t)-1;
+#define IDX(l, h, r) (((size_t)(l) * 12 + (h)) * (size_t)nR + (r))
+#define PUSH(l, h, r) do { size_t _k = IDX(l, h, r); if (!(seen[_k >> 3] & (1 << (_k & 7)))) { seen[_k >> 3] |= 1 << (_k & 7); if (qt == qcap) { qcap *= 2; queue = realloc(queue, qcap * 8); par = realloc(par, qcap * 8); } par[qt] = curk; queue[qt++] = _k; } } while (0)
     PUSH(0, 0, 0);
     while (qh < qt) {
-        size_t k = queue[qh++]; int r = k % n; size_t t = k / n; int h = t % 12; int l = (int)(t / 12);
+        curk = qh; size_t k = queue[qh++]; int r = k % nR; size_t t = k / nR; int h = t % 12; int l = (int)(t / 12);
         int f = h / 2, b = h % 2;
-        if (HL[f][b]) { printf("HALTREACH abstract=%zu\n", qt); return 1; }
+        if (HL[f][b]) {
+            printf("HALTREACH abstract=%zu", qt);
+            if (getenv("WITNESS")) {   /* the abstract path back to the start, newest first: L-state h R-state */
+                printf("\n"); size_t e = curk; int len = 0;
+                while (e != (size_t)-1 && len < 400) { size_t kk = queue[e]; int rr = kk % nR; size_t tt = kk / nR; printf("  L%d %c%d R%d\n", (int)(tt / 12), 'A' + (int)(tt % 12) / 2, (int)(tt % 12) % 2, rr); e = par[e]; len++; }
+            }
+            printf("\n"); return 1; }
         int w = W[f][b], g = NX[f][b];
-        if (MV[f][b] > 0) { int l2 = rd[l][w]; for (int i = pc[r]; i < pc[r + 1]; i++) PUSH(l2, 2 * g + px[i], pq[i]); }
-        else              { int r2 = rd[r][w]; for (int i = pc[l]; i < pc[l + 1]; i++) PUSH(pq[i], 2 * g + px[i], r2); }
+        if (MV[f][b] > 0) { int l2 = rd[l][w]; for (int i = pcR[r]; i < pcR[r + 1]; i++) PUSH(l2, 2 * g + pxR[i], pqR[i]); }
+        else              { int r2 = rdR[r][w]; for (int i = pcL[l]; i < pcL[l + 1]; i++) PUSH(pqL[i], 2 * g + pxL[i], r2); }
     }
     /* ---- certificate DFA ---- */
     int DEAD = newstate(0);
@@ -94,7 +117,7 @@ int main(int argc, char **argv) {
     int L0 = nst; for (int q = 0; q < n; q++) newstate(0);
     for (int q = 0; q < n; q++) { dl[L0 + q][0] = L0 + rd[q][0]; dl[L0 + q][1] = L0 + rd[q][1]; }
     /* subset states for the v part */
-    int words = (n + 63) / 64;
+    int words = (nR + 63) / 64;
     size_t zcap = 1024, zn = 0; uint64_t *zs = malloc(zcap * words * 8); int *zid = malloc(zcap * sizeof(int));
     size_t zhs = 1 << 20; int *zh = malloc(zhs * sizeof(int)); for (size_t i = 0; i < zhs; i++) zh[i] = -1;
     int *zstack = malloc(sizeof(int) * 1024), zsp = 0, zstcap = 1024;
@@ -109,7 +132,7 @@ int main(int argc, char **argv) {
         (out) = zid[_found]; } while (0)
     for (int q = 0; q < n; q++) for (int h = 0; h < 12; h++) {
         memset(tmp, 0, words * 8); int any = 0;
-        for (int r = 0; r < n; r++) { size_t k = IDX(q, h, r); if (seen[k >> 3] & (1 << (k & 7))) { tmp[r >> 6] |= 1ULL << (r & 63); any = 1; } }
+        for (int r = 0; r < nR; r++) { size_t k = IDX(q, h, r); if (seen[k >> 3] & (1 << (k & 7))) { tmp[r >> 6] |= 1ULL << (r & 63); any = 1; } }
         if (!any) { dl[L0 + q][2 + h] = DEAD; continue; }
         int s; ZFIND(tmp, s); dl[L0 + q][2 + h] = s;
     }
@@ -118,7 +141,7 @@ int main(int argc, char **argv) {
         for (int x = 0; x < 2; x++) {
             memset(tmp, 0, words * 8);
             uint64_t *Z = zs + (size_t)e * words;
-            for (int p = 0; p < n; p++) { int r = rd[p][x]; if (Z[r >> 6] >> (r & 63) & 1) tmp[p >> 6] |= 1ULL << (p & 63); }
+            for (int p = 0; p < nR; p++) { int r = rdR[p][x]; if (Z[r >> 6] >> (r & 63) & 1) tmp[p >> 6] |= 1ULL << (p & 63); }
             int t2; ZFIND(tmp, t2); Z = zs + (size_t)e * words; dl[s][x] = t2;
         }
         for (int a = 2; a < NL; a++) dl[s][a] = DEAD;
@@ -152,6 +175,6 @@ int main(int argc, char **argv) {
     fprintf(O, "%s\n%d\n", spec, ncl);
     for (int s = 0; s < ncl; s++) { int q = order[rep[s]]; fprintf(O, "%d", acc[q]); for (int a = 0; a < NL; a++) fprintf(O, " %d", map[cls[rid[dl[q][a]]]]); fprintf(O, "\n"); }
     fclose(O);
-    printf("FOUND n=%d abstract=%zu side=%d\n", ncl, qt, n);
+    printf("FOUND n=%d abstract=%zu sides=%d,%d\n", ncl, qt, n, nR);
     return 0;
 }
