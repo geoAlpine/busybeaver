@@ -35,9 +35,12 @@ We therefore also report a GRADIENT -- how many of the six atoms hold -- so that
 import os, sys
 from collections import Counter, defaultdict
 
-DATA = "/Users/aokiyousuke/busybeaver/_bbdata"
+import os  # data path is repo-relative (was a Mac-only absolute path; bear, 2026-12-18)
+DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_bbdata")
 LISTS = [("1104 (Jun 2026 curated residual)", os.path.join(DATA, "bb6_holdouts_1104.txt")),
          ("1094 (Jul 2026 list)",             os.path.join(DATA, "BB6_holdouts_1094.txt"))]
+if os.environ.get("BB6_LIST"):       # scan another list first, e.g. BB6_LIST=_bbdata/BB6_holdouts_515.txt (bear, 2026-12-18)
+    LISTS = [(os.path.basename(os.environ["BB6_LIST"]), os.environ["BB6_LIST"])] + LISTS
 
 # the named island candidates (island_preflight.py) for control / context
 ISLAND = [

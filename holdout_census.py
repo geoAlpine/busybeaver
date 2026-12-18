@@ -68,7 +68,8 @@ def classify(a):
 
 
 if __name__ == "__main__":
-    specs = [l.strip() for l in open('/Users/aokiyousuke/busybeaver/_bbdata/bb6_holdouts_1104.txt') if l.strip()]
+    import os  # data path is repo-relative (was a Mac-only absolute path; bear, 2026-12-18)
+    specs = [l.strip() for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "_bbdata", "bb6_holdouts_1104.txt")) if l.strip()]
     cap = int(sys.argv[1]) if len(sys.argv) > 1 else 400_000
     from collections import Counter
     cls = Counter(); halts = []; rows = []

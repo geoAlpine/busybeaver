@@ -17,7 +17,8 @@ from atoms_island_scan import parse, reverse, SC
 from atoms_flex_scan import (flex_scan, span_coeffs, NAMES, atom_dirs, pos_expr,
                              ATOM_TARGET, ATOM_START)
 
-HOLDOUTS = "/Users/aokiyousuke/busybeaver/_bbdata/bb6_holdouts_1104.txt"
+import os  # data path is repo-relative (was a Mac-only absolute path; bear, 2026-12-18)
+HOLDOUTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_bbdata", "bb6_holdouts_1104.txt")
 
 # the two already formalized by hand, so we can point at them instead of duplicating
 KNOWN = {

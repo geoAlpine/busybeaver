@@ -14,7 +14,8 @@ sys.path.insert(0, '/Users/aokiyousuke/busybeaver')
 from mse_extract import extract, ENGINES
 from fractions import Fraction
 
-HOLD = '/Users/aokiyousuke/busybeaver/_bbdata/bb6_holdouts_1104.txt'
+import os  # data path is repo-relative (was a Mac-only absolute path; bear, 2026-12-18)
+HOLD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_bbdata", "bb6_holdouts_1104.txt")
 OUT = '/private/tmp/claude-502/-Users-aokiyousuke-busybeaver/8b7a3f39-ce4e-4044-afe8-60ce3b3aedcf/scratchpad/mse_census_rows.json'
 
 

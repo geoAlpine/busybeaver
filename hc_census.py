@@ -16,7 +16,8 @@ from collections import Counter, defaultdict
 sys.path.insert(0, '/Users/aokiyousuke/busybeaver')
 import hc_classify as HC
 
-HOLD = '/Users/aokiyousuke/busybeaver/_bbdata/bb6_holdouts_1104.txt'
+import os  # data path is repo-relative (was a Mac-only absolute path; bear, 2026-12-18)
+HOLD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_bbdata", "bb6_holdouts_1104.txt")
 SCR = '/private/tmp/claude-502/-Users-aokiyousuke-busybeaver/8b7a3f39-ce4e-4044-afe8-60ce3b3aedcf/scratchpad'
 
 SIMPLE = [Fraction(p, q) for q in range(1, 7) for p in range(q + 1, 4 * q + 1)

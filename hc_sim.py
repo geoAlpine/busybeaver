@@ -12,7 +12,8 @@ import sys, math, json, os
 sys.path.insert(0, '/Users/aokiyousuke/busybeaver')
 from suite import halt_unreachable
 
-HOLD = '/Users/aokiyousuke/busybeaver/_bbdata/bb6_holdouts_1104.txt'
+import os  # data path is repo-relative (was a Mac-only absolute path; bear, 2026-12-18)
+HOLD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_bbdata", "bb6_holdouts_1104.txt")
 
 
 def parse(spec):

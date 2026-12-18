@@ -12,7 +12,8 @@ No machine decided. No label upgraded.
 import sys, math
 sys.path.insert(0, '/Users/aokiyousuke/busybeaver/.claude/worktrees/roadmap-post-closure-sync')
 
-HOLDOUTS = '/Users/aokiyousuke/busybeaver/_bbdata/bb6_holdouts_1104.txt'
+import os  # data path is repo-relative (was a Mac-only absolute path; bear, 2026-12-18)
+HOLDOUTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_bbdata", "bb6_holdouts_1104.txt")
 
 def parse(spec):
     T = []

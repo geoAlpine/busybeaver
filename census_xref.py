@@ -9,7 +9,8 @@ with contextlib.redirect_stdout(io.StringIO()):
     try: spec.loader.exec_module(rc)
     except SystemExit: pass
 from atoms_flex_scan import flex_scan
-HOLD = "/Users/aokiyousuke/busybeaver/_bbdata/bb6_holdouts_1104.txt"
+import os  # data path is repo-relative (was a Mac-only absolute path; bear, 2026-12-18)
+HOLD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_bbdata", "bb6_holdouts_1104.txt")
 hits = []
 with open(HOLD) as fh:
     for line in fh:
