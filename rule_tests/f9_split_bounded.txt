@@ -1,0 +1,5 @@
+SPEC 1RA1RA_------_------_------_------_------
+FORM X
+F A $ | $
+SPLIT R X X
+INIT X START 0 AT

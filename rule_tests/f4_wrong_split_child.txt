@@ -1,0 +1,16 @@
+# 1RA1RA: runs right over ANY context; the unknown cell is split into 0 / 1
+SPEC 1RA1RA_------_------_------_------_------
+FORM X
+F A |
+SPLIT R X1 X0
+FORM X0
+F A | 0
+GO
+STEP 1
+TO X
+FORM X1
+F A | 1
+GO
+STEP 1
+TO X
+INIT X START 5 AT

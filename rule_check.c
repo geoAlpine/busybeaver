@@ -24,6 +24,12 @@
  *   DIRECT proof:     lines  STEP <k>  |  APPLY <rule> [v:=expr ...]   then END
  *   INDUCTION proof:  BASE  <lines>  INDSTEP  <lines>  END
  *   CYCLE <rule> START <t> AT [v=<int> ...] NEXT [v:=expr ...]
+ *   or a CLOSED SET OF FORMS (instead of CYCLE; forms may name each other in any order):
+ *   FORM <name>  then  F <state> <L> | <R>  then one justification:
+ *       SPLIT L|R <child0> <child1>      the unknown cell just beyond that (window) side is 0 or 1
+ *       SPLITVAR <v> <child0> <child1>   v = 0 or v = v+1
+ *       GO  <proof lines>  TO <form> [v:=expr ...]
+ *   INIT <form> START <t> AT [v=<int> ...]
  *
  * What is checked.
  *   STEP k   : k machine steps on the symbolic form.  A step needs the head cell CONCRETE: it must be a
@@ -60,6 +66,16 @@
  *       INDUCTION the base must be positive and then the self-application counts as positive.
  *   (5) CYCLE: the blank tape reaches C_0 = ctx + P(a_0); if C_i = ctx + P(a_i) then the rule takes it in
  *       >= 1 steps to ctx + Q(a_i) = ctx + P(NEXT(a_i)) = C_{i+1}.  So the machine runs forever.
+ *   (6) FORMS: the family of a form F is every configuration  ctx_L + F.L , state, F.R + ctx_R  for every value
+ *       of the variables and EVERY context on its window sides (a $ side has no context).
+ *       SPLIT: the child forms must equal F with that side extended at its far end by the cell 0 / 1; since
+ *       the first context cell is 0 or 1, every member of F is a member of a child (0 steps).  SPLITVAR: the
+ *       children must equal F[v:=0] and F[v:=v+1].  GO: the proof starts from F (it may not read the context,
+ *       so it is valid for every context), and its end must be  ctx' + G[subst]  with G's $ sides matched
+ *       whole; so every member of F reaches a member of G.  The edges that may make 0 steps (SPLIT, SPLITVAR,
+ *       GO with a non-positive proof) must form no cycle, so every infinite path through the forms makes
+ *       infinitely many machine steps; every form has an edge, so the path never stops; and the
+ *       configuration after START is a member of the INIT form.  So the machine runs forever.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -280,6 +296,16 @@ static int apply(Cf *c, const Rule *r, const Ex S[NV]) {
     c->st = Q.st; return 1;
 }
 
+/* ---- closed sets of forms ---- */
+typedef struct { char name[64]; Cf F; int line, just, z0, z1; } Form;   /* z0/z1: zero-step edges (-1 none) */
+static Form forms[512]; static int nforms, initline = -1;
+static int formidx(const char *n) { for (int i = 0; i < nforms; i++) if (!strcmp(forms[i].name, n)) return i; return -1; }
+static Cf fsub(const Cf *c, const Ex S[NV]) { Cf o; subst(c, S, &o); return o; }
+static int member(Cf *c, const Cf *G) {        /* is c = ctx + G (G already instantiated)? */
+    if (c->st != G->st) return 0;
+    Side gl = G->L, gr = G->R;
+    return apply_side(&c->L, &gl, &gl) && apply_side(&c->R, &gr, &gr);
+}
 /* ---- the certificate ---- */
 static char **lines; static int nlines, cur;
 static int splitline(char *buf, char **tok) { int nt = 0; for (char *p = strtok(buf, " \t\r\n"); p && nt < 64; p = strtok(0, " \t\r\n")) tok[nt++] = p; return nt; }
@@ -319,6 +345,82 @@ static int proof(Cf *c, Rule *self, int selfok, int selfpos, int *pos, const cha
 static int endform(Cf *c, const Cf *Q, const Ex S[NV], const char *what) {
     Cf T; subst(Q, S, &T);
     if (!formeq(c, &T)) FAILX("%s does not end at Q", what);
+    return 1;
+}
+
+static int runblank(long long t, Cf *c) {   /* the configuration after t steps from the blank tape */
+    long S = 1L << 24; unsigned char *tp = calloc(2 * S, 1); long p = S, lo = S, hi = S; int st = 0;
+    for (long long i = 0; i < t; i++) {
+        int b = tp[p];
+        if (HL[st][b]) { free(tp); FAILX("the machine halts at step %lld before START", i); }
+        tp[p] = W[st][b]; p += MV[st][b]; st = NX[st][b];
+        if (p < lo) lo = p;
+        if (p > hi) hi = p;
+        if (p < 1 || p > 2 * S - 2) { free(tp); FAILX("tape too small"); }
+    }
+    memset(c, 0, sizeof *c); c->st = st; c->L.bnd = c->R.bnd = 1;
+    for (long u = lo; u < p; u++) push(&c->L, lit(tp[u]));
+    for (long u = hi; u >= p; u--) push(&c->R, lit(tp[u]));
+    free(tp); return 1;
+}
+
+static int checkforms(void) {
+    for (int i = 0; i < nforms; i++) {
+        Form *f = &forms[i]; f->z0 = f->z1 = -1;
+        static char b2[4096]; char *tok[64]; cur = f->just; lineno = cur + 1;
+        strncpy(b2, lines[cur], sizeof b2 - 1); int nt = splitline(b2, tok);
+        Ex id[NV]; ident(id);
+        if (!strcmp(tok[0], "SPLIT")) {
+            if (nt != 4 || (strcmp(tok[1], "L") && strcmp(tok[1], "R"))) FAILX("SPLIT L|R child0 child1");
+            int c0 = formidx(tok[2]), c1 = formidx(tok[3]);
+            if (c0 < 0 || c1 < 0) FAILX("SPLIT: unknown form");
+            for (int b = 0; b < 2; b++) {
+                Cf e = fsub(&f->F, id); Side *sd = tok[1][0] == 'L' ? &e.L : &e.R;
+                if (sd->bnd) FAILX("SPLIT of a $ side");
+                Side t = {0}; push(&t, lit(b)); for (int j = 0; j < sd->n; j++) push(&t, sd->v[j]); sfree(sd); *sd = t;
+                Cf ch = fsub(&forms[b ? c1 : c0].F, id);
+                if (!formeq(&e, &ch)) FAILX("SPLIT: child %s is not %s extended by %d", forms[b ? c1 : c0].name, f->name, b);
+            }
+            f->z0 = c0; f->z1 = c1;
+        } else if (!strcmp(tok[0], "SPLITVAR")) {
+            int v = -1; for (int u = 0; u < NV; u++) if (nt == 4 && tok[1][0] == VN[u] && !tok[1][1]) v = u;
+            if (v < 0) FAILX("SPLITVAR v child0 child1");
+            int c0 = formidx(tok[2]), c1 = formidx(tok[3]);
+            if (c0 < 0 || c1 < 0) FAILX("SPLITVAR: unknown form");
+            Ex S[NV]; ident(S); S[v] = (Ex){{0}, 0};
+            Cf e0 = fsub(&f->F, S), ch0 = fsub(&forms[c0].F, id);
+            if (!formeq(&e0, &ch0)) FAILX("SPLITVAR: child %s is not %s[%c:=0]", forms[c0].name, f->name, VN[v]);
+            ident(S); S[v].k = 1;
+            Cf e1 = fsub(&f->F, S), ch1 = fsub(&forms[c1].F, id);
+            if (!formeq(&e1, &ch1)) FAILX("SPLITVAR: child %s is not %s[%c:=%c+1]", forms[c1].name, f->name, VN[v], VN[v]);
+            f->z0 = c0; f->z1 = c1;
+        } else {   /* GO */
+            cur = f->just + 1;
+            Cf c = fsub(&f->F, id); int pos; char *stopped;
+            if (!proof(&c, 0, 0, 0, &pos, "TO", 0, &stopped)) return 0;
+            lineno = cur; strncpy(b2, stopped, sizeof b2 - 1); nt = splitline(b2, tok);
+            if (nt < 2) FAILX("TO form");
+            int g = formidx(tok[1]); if (g < 0) FAILX("TO: unknown form %s", tok[1]);
+            Ex S[NV]; if (!psubst(tok + 2, nt - 2, S)) return 0;
+            Cf G = fsub(&forms[g].F, S);
+            if (!member(&c, &G)) FAILX("GO of %s does not end in form %s", f->name, forms[g].name);
+            if (!pos) f->z0 = g;
+        }
+    }
+    /* no cycle of zero-step edges (iterative colouring DFS) */
+    int *col = calloc(nforms, sizeof(int));
+    for (int r = 0; r < nforms; r++) {
+        if (col[r]) continue;
+        int stk[1024], it[1024], sp = 0; stk[0] = r; it[0] = 0; col[r] = 1;
+        while (sp >= 0) {
+            int u = stk[sp], nx = -1;
+            if (it[sp] == 0) { it[sp] = 1; nx = forms[u].z0; } else if (it[sp] == 1) { it[sp] = 2; nx = forms[u].z1; } else { col[u] = 2; sp--; continue; }
+            if (nx < 0) continue;
+            if (col[nx] == 1) { lineno = forms[nx].line + 1; free(col); FAILX("a cycle of steps that may make 0 machine steps through form %s", forms[nx].name); }
+            if (col[nx] == 0) { if (sp == 1023) { free(col); FAILX("forms too deep"); } col[nx] = 1; stk[++sp] = nx; it[sp] = 0; }
+        }
+    }
+    free(col);
     return 1;
 }
 
@@ -390,6 +492,30 @@ int main(int argc, char **argv) {
             nrules++;
             continue;
         }
+        if (!strcmp(tok[0], "FORM")) {
+            if (nforms == 512 || nt != 2 || strlen(tok[1]) > 63) { snprintf(why, sizeof why, "FORM name"); goto bad; }
+            Form *f = &forms[nforms]; memset(f, 0, sizeof *f); strcpy(f->name, tok[1]); f->line = cur;
+            for (int i = 0; i < nforms; i++) if (!strcmp(forms[i].name, f->name)) { snprintf(why, sizeof why, "duplicate form %s", f->name); goto bad; }
+            cur++; lineno = cur + 1;
+            if (cur >= nlines || strncmp(lines[cur], "F ", 2)) { snprintf(why, sizeof why, "F line expected"); goto bad; }
+            char pb[1 << 16]; strncpy(pb, lines[cur] + 2, sizeof pb - 1); if (!pform(pb, &f->F)) goto bad;
+            cur++;
+            while (cur < nlines && !splitline(strcpy(buf, lines[cur]), tok)) cur++;
+            f->just = cur; lineno = cur + 1;
+            if (cur >= nlines) { snprintf(why, sizeof why, "justification expected"); goto bad; }
+            nt = splitline(strcpy(buf, lines[cur]), tok);
+            if (!strcmp(tok[0], "SPLIT") || !strcmp(tok[0], "SPLITVAR")) cur++;
+            else if (!strcmp(tok[0], "GO")) {
+                while (cur < nlines && (!(nt = splitline(strcpy(buf, lines[cur]), tok)) || strcmp(tok[0], "TO"))) cur++;
+                if (cur >= nlines) { snprintf(why, sizeof why, "GO without TO"); goto bad; }
+                cur++;
+            } else { snprintf(why, sizeof why, "SPLIT, SPLITVAR or GO expected"); goto bad; }
+            nforms++; continue;
+        }
+        if (!strcmp(tok[0], "INIT")) {
+            if (initline >= 0) { snprintf(why, sizeof why, "two INIT lines"); goto bad; }
+            initline = cur; cur++; continue;
+        }
         if (!strcmp(tok[0], "CYCLE")) {
             /* CYCLE rule START t AT v=int ... NEXT v:=expr ... */
             if (nt < 4 || strcmp(tok[2], "START")) { snprintf(why, sizeof why, "CYCLE rule START t AT ... NEXT ..."); goto bad; }
@@ -408,24 +534,30 @@ int main(int argc, char **argv) {
             Ex N[NV]; if (!psubst(tok + in + 1, nt - in - 1, N)) goto bad;
             { Cf q = r->Q, pn; Ex id[NV]; ident(id); Cf qq; subst(&q, id, &qq); subst(&r->P, N, &pn);
               if (!formeq(&qq, &pn)) { snprintf(why, sizeof why, "Q of %s is not P[NEXT]", r->name); goto bad; } }
-            /* run the machine from the blank tape */
-            long S = 1L << 24; unsigned char *tp = calloc(2 * S, 1); long p = S, lo = S, hi = S; int st = 0;
-            for (long long i = 0; i < t; i++) {
-                int b = tp[p];
-                if (HL[st][b]) { snprintf(why, sizeof why, "the machine halts at step %lld before START", i); goto bad; }
-                tp[p] = W[st][b]; p += MV[st][b]; st = NX[st][b];
-                if (p < lo) lo = p;
-                if (p > hi) hi = p;
-                if (p < 1 || p > 2 * S - 2) { snprintf(why, sizeof why, "tape too small"); goto bad; }
-            }
-            Cf c; memset(&c, 0, sizeof c); c.st = st; c.L.bnd = c.R.bnd = 1;
-            for (long u = lo; u < p; u++) push(&c.L, lit(tp[u]));
-            for (long u = hi; u >= p; u--) push(&c.R, lit(tp[u]));
-            free(tp);
+            Cf c; if (!runblank(t, &c)) goto bad;
             if (!apply(&c, r, A)) { snprintf(why + strlen(why), sizeof why - strlen(why), " (configuration after START)"); goto bad; }
             cycled = 1; cur++; continue;
         }
         snprintf(why, sizeof why, "unexpected line"); goto bad;
+    }
+    if (nforms || initline >= 0) {
+        if (cycled) { lineno = initline + 1; snprintf(why, sizeof why, "use either CYCLE or FORMs"); goto bad; }
+        if (initline < 0) { lineno = nlines; snprintf(why, sizeof why, "FORMs without INIT"); goto bad; }
+        if (!checkforms()) goto bad;
+        lineno = initline + 1; strncpy(buf, lines[initline], sizeof buf - 1); char *tok[64]; int nt = splitline(buf, tok);
+        if (nt < 5 || strcmp(tok[2], "START") || strcmp(tok[4], "AT")) { snprintf(why, sizeof why, "INIT form START t AT v=int ..."); goto bad; }
+        int g = formidx(tok[1]); if (g < 0) { snprintf(why, sizeof why, "INIT: unknown form"); goto bad; }
+        long long t = atoll(tok[3]); if (t < 0) goto bad;
+        Ex A[NV]; memset(A, 0, sizeof A);
+        for (int i = 5; i < nt; i++) {
+            int v = -1; for (int u = 0; u < NV; u++) if (tok[i][0] == VN[u]) v = u;
+            if (v < 0 || tok[i][1] != '=' || tok[i][2] < '0' || tok[i][2] > '9') { snprintf(why, sizeof why, "bad AT %s", tok[i]); goto bad; }
+            A[v].k = atol(tok[i] + 2);
+        }
+        Cf c; if (!runblank(t, &c)) goto bad;
+        Cf G = fsub(&forms[g].F, A);
+        if (!member(&c, &G)) { snprintf(why, sizeof why, "the configuration after START is not in form %s", forms[g].name); goto bad; }
+        printf("PASS %s (non-halting, %d forms)\n", spec, nforms); return 0;
     }
     if (cycled) printf("PASS %s (non-halting)\n", spec); else printf("RULES OK %s %d\n", spec, nrules);
     return 0;

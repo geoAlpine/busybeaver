@@ -1,0 +1,27 @@
+# the walker of t1, as a closed set of one form
+SPEC 1LB1RA_0RA1LB_------_------_------_------
+RULE right INDUCTION n
+P A | 1^n
+Q A 1^n |
+BASE
+INDSTEP
+STEP 1
+APPLY right
+END
+RULE left INDUCTION n
+P B 0 1^n | 1
+Q A 0 | 1^n+1
+BASE
+STEP 2
+INDSTEP
+STEP 1
+APPLY left
+END
+FORM lap
+F A $ | 1^n+1 $
+GO
+APPLY right n:=n+1
+STEP 1
+APPLY left
+TO lap n:=n+1
+INIT lap START 2 AT n=0
