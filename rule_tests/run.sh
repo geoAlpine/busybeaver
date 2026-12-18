@@ -26,5 +26,13 @@ check f6_zero_go_cycle.txt "FAIL line 2: a cycle of steps that may make 0 machin
 check f7_go_wrong_target.txt "FAIL line 26: GO of lap does not end in form lap"
 check f8_init_not_in_form.txt "FAIL line 27: the configuration after START is not in form lap"
 check f9_split_bounded.txt "FAIL line 4: SPLIT of a \$ side"
+check f10_good_dfa.txt "PASS 1RA---_------_------_------_------_------ (non-halting, 6 forms)"
+check f11_empty_not_empty.txt "FAIL line 18: EMPTY: form Y1 may have members"
+check f12_wider_set_halts.txt "FAIL line 19: halts"
+check f13_unknown_into_at.txt "FAIL line 15: GO of Y0 does not end in form Y"
+check f14_not_zero_closed.txt "FAIL line 7: DFA is not zero-closed"
+check f15_split_child_set.txt "FAIL line 10: SPLIT: the context of child Y0 is not implied by Y"
+check f16_good_parity.txt "PASS 1RB---_1RA---_------_------_------_------ (non-halting, 9 forms)"
+check f17_parity_lost.txt "FAIL line 38: GO of W0 does not end in form Bf"
 echo "rule self-test: ok $ok, mismatches $bad"
 [ $bad -eq 0 ]

@@ -1,0 +1,30 @@
+# 1RA---: writes 1s to the right forever; the left context is 1...1 then blank, the right one is blank.
+# A form whose right context starts with 1 is EMPTY (that context is not allowed).
+SPEC 1RA---_------_------_------_------_------
+DFA 3
+1 2 2
+1 0 1
+0 2 2
+FORM Y
+F A @1 | @0
+SPLIT R Y0 Y1
+FORM Y0
+F A @1 | 0 @0
+GO
+STEP 1
+TO Y
+FORM Y1
+F A @1 | 1 @2
+EMPTY
+FORM W
+F A @1 1^n | @0
+SPLIT R W0 W1
+FORM W0
+F A @1 1^n | 0 @0
+GO
+STEP 1
+TO Y
+FORM W1
+F A @1 1^n | 1 @2
+EMPTY
+INIT W START 3 AT n=3

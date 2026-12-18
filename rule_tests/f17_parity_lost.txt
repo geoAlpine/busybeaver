@@ -1,0 +1,42 @@
+# 1RB---_1RA---: writes 1s in pairs.  Left context DFA: 0 = even number of 1s then blank, 1 = odd,
+# 2 = blank only, 3 = dead.  W keeps 1^n (= 1^2n) in its window: the check uses the parity of the exponent.
+SPEC 1RB---_1RA---_------_------_------_------
+DFA 4
+1 2 1
+0 3 0
+1 2 3
+0 3 3
+FORM Y
+F A @0 | @2
+SPLIT R Y0 Y1
+FORM Y0
+F A @0 | 0 @2
+GO
+STEP 1
+TO Bf
+FORM Y1
+F A @0 | 1 @3
+EMPTY
+FORM Bf
+F B @1 | @2
+SPLIT R B0 B1
+FORM B0
+F B @1 | 0 @2
+GO
+STEP 1
+TO Y
+FORM B1
+F B @1 | 1 @3
+EMPTY
+FORM W
+F A @0 1^n | @2
+SPLIT R W0 W1
+FORM W0
+F A @0 1^n | 0 @2
+GO
+STEP 1
+TO Bf
+FORM W1
+F A @0 1^n | 1 @3
+EMPTY
+INIT W START 4 AT n=1

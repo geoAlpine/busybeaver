@@ -29,6 +29,9 @@
  *       SPLIT L|R <child0> <child1>      the unknown cell just beyond that (window) side is 0 or 1
  *       SPLITVAR <v> <child0> <child1>   v = 0 or v = v+1
  *       GO  <proof lines>  TO <form> [v:=expr ...]
+ *       EMPTY                            an @ side allows no context (the form has no member)
+ *   A window side of a form may carry @q,q,...  (L: first token, R: last token): its context is then in
+ *   the language of the DFA given once, before the forms, as  DFA n  and n rows "acc d0 d1".
  *   INIT <form> START <t> AT [v=<int> ...]
  *
  * What is checked.
@@ -76,6 +79,22 @@
  *       GO with a non-positive proof) must form no cycle, so every infinite path through the forms makes
  *       infinitely many machine steps; every form has an edge, so the path never stops; and the
  *       configuration after START is a member of the INIT form.  So the machine runs forever.
+ *   (7) DFA CONTEXTS: a context is an infinite sequence of cells read AWAY from the head, blank from some
+ *       point on.  For a set S of DFA states, C(S) = { w 0 0 0 ... : delta(q, w) accepting for some q in S }.
+ *       The DFA must be zero-closed (accepting q => delta(q,0) accepting; checked), so that for a context
+ *       c x in C(S) (c its first cell) the rest x is in C({delta(q,c) : q in S}) (also when w is empty: then
+ *       c = 0 and x = 0 0 0 ...).  SPLIT on an @ side: each child's set must contain those successor states.
+ *       In every SPLIT, SPLITVAR and GO a child/target side with @ is allowed only if the parent side has @
+ *       and the target set covers it (SPLIT, SPLITVAR) or by the check below (GO); a side without @ allows
+ *       any context, so it covers everything.  GO into a target side with @T: the end of the proof is
+ *       X + target window, and the new context is X followed by the old context.  For every value of the
+ *       variables the action of X (read away from the head) on the states is one of a finite set of
+ *       functions f (for w^e: f_w^(k + g t), t = 0, 1, ..., with g = gcd of e's coefficients, a superset of
+ *       the values e takes; eventually periodic, so finite); the check is, for every such f: if the old
+ *       context was blank, f(t) is accepting for some t in T; if it was in C(S), S is inside f(T) (then for
+ *       c in C(s), s = f(t): X c is in C(t)).  An old context that was unknown cannot be moved into an @.
+ *       EMPTY: from the states of an @ set no accepting state is reachable, so C(set) is empty and the form
+ *       has no member.  INIT: the context of the reached configuration is blank.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -86,7 +105,9 @@ static const char VN[NV] = {'n', 'm', 'p'};
 typedef struct { long c[NV], k; } Ex;
 typedef struct { char w[33]; int len; Ex e; } It;           /* word w raised to exponent e */
 typedef struct { It *v; int n, cap, bnd; } Side;            /* far end first; R is stored REVERSED */
-typedef struct { int st; Side L, R; } Cf;                   /* head reads the LAST cell of R */
+#define MAXQ 256
+typedef unsigned long long QSet[MAXQ / 64];
+typedef struct { int st; Side L, R; int ann[2]; QSet set[2]; } Cf;   /* head reads the LAST cell of R; ann: side 0=L 1=R has @states */
 typedef struct { char name[64]; Cf P, Q; int pos, ind, indv; } Rule;
 
 static int W[6][2], MV[6][2], NX[6][2], HL[6][2];
@@ -211,6 +232,15 @@ static int ptok(const char *t, It *x) {
     if (h) return pexpr(h + 1, &x->e);
     x->e.k = 1; return 1;
 }
+/* the context DFA (one per file): states 0..nq-1, read AWAY from the head; zero-closed (checked) */
+static int nq, qacc[MAXQ], qd[MAXQ][2];
+static int qin(const QSet S, int q) { return S[q >> 6] >> (q & 63) & 1; }
+static void qadd(QSet S, int q) { S[q >> 6] |= 1ULL << (q & 63); }
+static int pqset(const char *s, QSet S) {      /* "0,3,5" */
+    memset(S, 0, sizeof(QSet)); if (!nq) return 0;
+    while (*s) { char *e; long q = strtol(s, &e, 10); if (e == s || q < 0 || q >= nq) return 0; qadd(S, q); s = e; if (*s == ',') s++; else if (*s) return 0; }
+    return 1;
+}
 static int pform(char *s, Cf *c) {           /* "<state> <L tokens> | <R tokens>" */
     memset(c, 0, sizeof *c);
     char *tok[1024]; int nt = 0; for (char *p = strtok(s, " \t\r\n"); p && nt < 1024; p = strtok(0, " \t\r\n")) tok[nt++] = p;
@@ -219,8 +249,10 @@ static int pform(char *s, Cf *c) {           /* "<state> <L tokens> | <R tokens>
     int bar = -1; for (int i = 1; i < nt; i++) if (!strcmp(tok[i], "|")) { if (bar >= 0) FAILX("form: two bars"); bar = i; }
     if (bar < 0) FAILX("form: no bar");
     int i0 = 1; if (i0 < bar && !strcmp(tok[i0], "$")) { c->L.bnd = 1; i0++; }
+    else if (i0 < bar && tok[i0][0] == '@') { if (!pqset(tok[i0] + 1, c->set[0])) FAILX("form: bad state set %s", tok[i0]); c->ann[0] = 1; i0++; }
     for (int i = i0; i < bar; i++) { It x; if (!ptok(tok[i], &x)) FAILX("form: bad token %s", tok[i]); push(&c->L, x); }
     int i1 = nt; if (i1 - 1 > bar && !strcmp(tok[i1 - 1], "$")) { c->R.bnd = 1; i1--; }
+    else if (i1 - 1 > bar && tok[i1 - 1][0] == '@') { if (!pqset(tok[i1 - 1] + 1, c->set[1])) FAILX("form: bad state set %s", tok[i1 - 1]); c->ann[1] = 1; i1--; }
     for (int i = i1 - 1; i > bar; i--) {      /* R reversed, words reversed */
         It x; if (!ptok(tok[i], &x)) FAILX("form: bad token %s", tok[i]);
         for (int a = 0, b = x.len - 1; a < b; a++, b--) { char q = x.w[a]; x.w[a] = x.w[b]; x.w[b] = q; }
@@ -301,10 +333,97 @@ typedef struct { char name[64]; Cf F; int line, just, z0, z1; } Form;   /* z0/z1
 static Form forms[512]; static int nforms, initline = -1;
 static int formidx(const char *n) { for (int i = 0; i < nforms; i++) if (!strcmp(forms[i].name, n)) return i; return -1; }
 static Cf fsub(const Cf *c, const Ex S[NV]) { Cf o; subst(c, S, &o); return o; }
-static int member(Cf *c, const Cf *G) {        /* is c = ctx + G (G already instantiated)? */
-    if (c->st != G->st) return 0;
-    Side gl = G->L, gr = G->R;
-    return apply_side(&c->L, &gl, &gl) && apply_side(&c->R, &gr, &gr);
+/* ---- contexts in a regular language (the DFA) ----
+   An item w^e, read away from the head, acts on the DFA states as a function; for all the values of e
+   (over-approximated by k + g*t, g = gcd of the coefficients) the set of its powers is finite (eventually
+   periodic), and so is the set of actions of a whole word of items. */
+typedef struct { unsigned char *v; int n, cap; } FnSet;            /* n functions of nq bytes each */
+static int fnadd(FnSet *S, const unsigned char *f) {
+    for (int i = 0; i < S->n; i++) if (!memcmp(S->v + (size_t)i * nq, f, nq)) return 0;
+    if (S->n == S->cap) { S->cap = S->cap ? 2 * S->cap : 16; S->v = realloc(S->v, (size_t)S->cap * nq); if (!S->v) exit(3); }
+    memcpy(S->v + (size_t)S->n * nq, f, nq); S->n++; return 1;
+}
+static long gcdl(long a, long b) { while (b) { long t = a % b; a = b; b = t; } return a; }
+static void itemfns(const It *x, FnSet *out) {
+    unsigned char g[MAXQ], h[MAXQ], t[MAXQ];
+    for (int q = 0; q < nq; q++) { int s2 = q; for (int i = x->len - 1; i >= 0; i--) s2 = qd[s2][x->w[i] - '0']; g[q] = s2; }
+    long G = 0; for (int v = 0; v < NV; v++) G = gcdl(G, x->e.c[v]);
+    for (int q = 0; q < nq; q++) h[q] = q;                              /* h = g^k */
+    for (long r = 0; r < x->e.k; r++) { for (int q = 0; q < nq; q++) t[q] = g[h[q]]; memcpy(h, t, nq); }
+    out->n = 0;
+    if (!G) { fnadd(out, h); return; }
+    unsigned char gG[MAXQ]; for (int q = 0; q < nq; q++) gG[q] = q;      /* gG = g^G */
+    for (long r = 0; r < G; r++) { for (int q = 0; q < nq; q++) t[q] = g[gG[q]]; memcpy(gG, t, nq); }
+    while (fnadd(out, h)) { for (int q = 0; q < nq; q++) t[q] = gG[h[q]]; memcpy(h, t, nq); }
+}
+/* X = items 0..j-1 of a side (far end first).  kind: 1 = the old context is blank ($), 2 = it is in C(fset).
+   Is  X + old context  in C(gset) for every value of the variables? */
+static int ctxok(const Side *X, int j, int kind, const QSet fset, const QSet gset) {
+    FnSet T = {0}, U = {0}, I = {0}; unsigned char id[MAXQ], f[MAXQ];
+    for (int q = 0; q < nq; q++) id[q] = q;
+    fnadd(&T, id);
+    for (int i = j - 1; i >= 0; i--) {             /* outward from the head */
+        itemfns(&X->v[i], &I); U.n = 0;
+        for (int a = 0; a < T.n; a++) for (int b = 0; b < I.n; b++) {
+            for (int q = 0; q < nq; q++) f[q] = I.v[(size_t)b * nq + T.v[(size_t)a * nq + q]];
+            fnadd(&U, f);
+            if (U.n > 100000) { free(T.v); free(U.v); free(I.v); return 0; }
+        }
+        FnSet sw = T; T = U; U = sw;
+    }
+    int ok = 1;
+    for (int a = 0; a < T.n && ok; a++) {
+        const unsigned char *t = T.v + (size_t)a * nq;
+        if (kind == 1) { int any = 0; for (int g = 0; g < nq; g++) if (qin(gset, g) && qacc[t[g]]) any = 1; ok = any; }
+        else {
+            QSet img = {0}; for (int g = 0; g < nq; g++) if (qin(gset, g)) qadd(img, t[g]);
+            for (int q = 0; q < nq; q++) if (qin(fset, q) && !qin(img, q)) ok = 0;
+        }
+    }
+    free(T.v); free(U.v); free(I.v);
+    return ok;
+}
+/* is the side cs (whose old context is of kind fkind: 0 unknown, 1 blank, 2 in C(fset)) = ctx + gs with ctx
+   allowed by the target (gann: target context in C(gset); otherwise any context)? */
+static int gside(const Side *cs0, const Side *gs, int gann, const QSet gset, int fkind, const QSet fset) {
+    if (gs->bnd) {
+        Side c = {0}; c.bnd = cs0->bnd; for (int i = 0; i < cs0->n; i++) push(&c, cs0->v[i]);
+        int ok = cs0->bnd; if (ok) { canon(&c); ok = sideeq(&c, gs); }
+        sfree(&c); return ok;
+    }
+    if (gann && fkind == 0) return 0;
+    for (int pass = 0; pass < 2; pass++) {
+        Side raw = {0}; raw.bnd = cs0->bnd;
+        if (cs0->bnd) for (int i = 0; i < gs->n + 64; i++) push(&raw, lit(0));
+        for (int i = 0; i < cs0->n; i++) push(&raw, cs0->v[i]);
+        canon2(&raw, pass);
+        int lo = raw.n - gs->n - 64; if (lo < 0) lo = 0;
+        for (int j = raw.n; j >= lo; j--) {
+            Side rest = {0}; for (int i = j; i < raw.n; i++) push(&rest, raw.v[i]);
+            canon(&rest); int ok = sideeq(&rest, gs); sfree(&rest);
+            if (ok && (!gann || ctxok(&raw, j, fkind, fset, gset))) { sfree(&raw); return 1; }
+        }
+        sfree(&raw);
+    }
+    return 0;
+}
+static int fkind(const Cf *F, int side) { const Side *s = side ? &F->R : &F->L; return s->bnd ? 1 : F->ann[side] ? 2 : 0; }
+/* c (reached from a member of form F, or concrete if F is NULL) is a member of form G instantiated as Gi */
+static int member(const Cf *c, const Cf *Gi, const Cf *G, const Cf *F) {
+    if (c->st != Gi->st) return 0;
+    for (int side = 0; side < 2; side++) {
+        const Side *cs = side ? &c->R : &c->L, *gs = side ? &Gi->R : &Gi->L;
+        int k = F ? fkind(F, side) : 1;
+        if (!gside(cs, gs, G->ann[side], G->set[side], k, F ? F->set[side] : G->set[side])) return 0;
+    }
+    return 1;
+}
+/* may a child side (cann, cset) stand for the parent's context (pann, pset)?  arbitrary covers everything */
+static int annok(int pann, const QSet pset, int cann, const QSet cset) {
+    if (!cann) return 1;
+    if (!pann) return 0;
+    for (int q = 0; q < nq; q++) if (qin(pset, q) && !qin(cset, q)) return 0;
+    return 1;
 }
 /* ---- the certificate ---- */
 static char **lines; static int nlines, cur;
@@ -378,10 +497,26 @@ static int checkforms(void) {
                 Cf e = fsub(&f->F, id); Side *sd = tok[1][0] == 'L' ? &e.L : &e.R;
                 if (sd->bnd) FAILX("SPLIT of a $ side");
                 Side t = {0}; push(&t, lit(b)); for (int j = 0; j < sd->n; j++) push(&t, sd->v[j]); sfree(sd); *sd = t;
-                Cf ch = fsub(&forms[b ? c1 : c0].F, id);
-                if (!formeq(&e, &ch)) FAILX("SPLIT: child %s is not %s extended by %d", forms[b ? c1 : c0].name, f->name, b);
+                const Form *cf = &forms[b ? c1 : c0];
+                Cf ch = fsub(&cf->F, id);
+                if (!formeq(&e, &ch)) FAILX("SPLIT: child %s is not %s extended by %d", cf->name, f->name, b);
+                int sd2 = tok[1][0] == 'R';
+                QSet ps; memset(ps, 0, sizeof ps);
+                for (int q = 0; q < nq; q++) if (qin(f->F.set[sd2], q)) qadd(ps, qd[q][b]);
+                if (!annok(f->F.ann[sd2], ps, cf->F.ann[sd2], cf->F.set[sd2]) || !annok(f->F.ann[!sd2], f->F.set[!sd2], cf->F.ann[!sd2], cf->F.set[!sd2]))
+                    FAILX("SPLIT: the context of child %s is not implied by %s", cf->name, f->name);
             }
             f->z0 = c0; f->z1 = c1;
+        } else if (!strcmp(tok[0], "EMPTY")) {
+            /* some @ side allows no context at all: no state of its set reaches an accepting state */
+            int empty = 0;
+            for (int sd2 = 0; sd2 < 2; sd2++) if (f->F.ann[sd2]) {
+                QSet R; memcpy(R, f->F.set[sd2], sizeof R);
+                for (int ch = 1; ch;) { ch = 0; for (int q = 0; q < nq; q++) if (qin(R, q)) for (int b = 0; b < 2; b++) if (!qin(R, qd[q][b])) { qadd(R, qd[q][b]); ch = 1; } }
+                int any = 0; for (int q = 0; q < nq; q++) if (qin(R, q) && qacc[q]) any = 1;
+                if (!any) empty = 1;
+            }
+            if (!empty) FAILX("EMPTY: form %s may have members", f->name);
         } else if (!strcmp(tok[0], "SPLITVAR")) {
             int v = -1; for (int u = 0; u < NV; u++) if (nt == 4 && tok[1][0] == VN[u] && !tok[1][1]) v = u;
             if (v < 0) FAILX("SPLITVAR v child0 child1");
@@ -393,6 +528,10 @@ static int checkforms(void) {
             ident(S); S[v].k = 1;
             Cf e1 = fsub(&f->F, S), ch1 = fsub(&forms[c1].F, id);
             if (!formeq(&e1, &ch1)) FAILX("SPLITVAR: child %s is not %s[%c:=%c+1]", forms[c1].name, f->name, VN[v], VN[v]);
+            for (int b = 0; b < 2; b++) for (int sd2 = 0; sd2 < 2; sd2++) {
+                const Form *cf = &forms[b ? c1 : c0];
+                if (!annok(f->F.ann[sd2], f->F.set[sd2], cf->F.ann[sd2], cf->F.set[sd2])) FAILX("SPLITVAR: the context of child %s is not implied by %s", cf->name, f->name);
+            }
             f->z0 = c0; f->z1 = c1;
         } else {   /* GO */
             cur = f->just + 1;
@@ -403,7 +542,7 @@ static int checkforms(void) {
             int g = formidx(tok[1]); if (g < 0) FAILX("TO: unknown form %s", tok[1]);
             Ex S[NV]; if (!psubst(tok + 2, nt - 2, S)) return 0;
             Cf G = fsub(&forms[g].F, S);
-            if (!member(&c, &G)) FAILX("GO of %s does not end in form %s", f->name, forms[g].name);
+            if (!member(&c, &G, &forms[g].F, &f->F)) FAILX("GO of %s does not end in form %s", f->name, forms[g].name);
             if (!pos) f->z0 = g;
         }
     }
@@ -464,6 +603,7 @@ int main(int argc, char **argv) {
             if (cur + 1 >= nlines || strncmp(lines[cur], "P ", 2) || strncmp(lines[cur + 1], "Q ", 2)) { lineno = cur + 1; snprintf(why, sizeof why, "P and Q lines expected"); goto bad; }
             lineno = cur + 1; strncpy(pb, lines[cur] + 2, sizeof pb - 1); if (!pform(pb, &r->P)) goto bad;
             lineno = cur + 2; strncpy(pb, lines[cur + 1] + 2, sizeof pb - 1); if (!pform(pb, &r->Q)) goto bad;
+            if (r->P.ann[0] || r->P.ann[1] || r->Q.ann[0] || r->Q.ann[1]) { snprintf(why, sizeof why, "@ contexts are for FORMs only"); goto bad; }
             if (r->P.L.bnd != r->Q.L.bnd || r->P.R.bnd != r->Q.R.bnd) { snprintf(why, sizeof why, "P and Q must have the same $ ends"); goto bad; }
             cur += 2;
             char *stopped; Ex S[NV];
@@ -492,6 +632,18 @@ int main(int argc, char **argv) {
             nrules++;
             continue;
         }
+        if (!strcmp(tok[0], "DFA")) {
+            /* DFA n  then n lines "acc d0 d1" */
+            if (nq || nt != 2 || (nq = atoi(tok[1])) < 1 || nq > MAXQ) { snprintf(why, sizeof why, "DFA n (once, 1..%d)", MAXQ); goto bad; }
+            for (int q = 0; q < nq; q++) {
+                cur++; lineno = cur + 1;
+                if (cur >= nlines || splitline(strcpy(buf, lines[cur]), tok) != 3) { snprintf(why, sizeof why, "DFA row"); goto bad; }
+                qacc[q] = atoi(tok[0]); qd[q][0] = atoi(tok[1]); qd[q][1] = atoi(tok[2]);
+                if ((qacc[q] != 0 && qacc[q] != 1) || qd[q][0] < 0 || qd[q][0] >= nq || qd[q][1] < 0 || qd[q][1] >= nq) { snprintf(why, sizeof why, "DFA row"); goto bad; }
+            }
+            for (int q = 0; q < nq; q++) if (qacc[q] && !qacc[qd[q][0]]) { snprintf(why, sizeof why, "DFA is not zero-closed: %d accepts, its 0-successor does not", q); goto bad; }
+            cur++; continue;
+        }
         if (!strcmp(tok[0], "FORM")) {
             if (nforms == 512 || nt != 2 || strlen(tok[1]) > 63) { snprintf(why, sizeof why, "FORM name"); goto bad; }
             Form *f = &forms[nforms]; memset(f, 0, sizeof *f); strcpy(f->name, tok[1]); f->line = cur;
@@ -509,7 +661,8 @@ int main(int argc, char **argv) {
                 while (cur < nlines && (!(nt = splitline(strcpy(buf, lines[cur]), tok)) || strcmp(tok[0], "TO"))) cur++;
                 if (cur >= nlines) { snprintf(why, sizeof why, "GO without TO"); goto bad; }
                 cur++;
-            } else { snprintf(why, sizeof why, "SPLIT, SPLITVAR or GO expected"); goto bad; }
+            } else if (!strcmp(tok[0], "EMPTY")) cur++;
+            else { snprintf(why, sizeof why, "SPLIT, SPLITVAR, GO or EMPTY expected"); goto bad; }
             nforms++; continue;
         }
         if (!strcmp(tok[0], "INIT")) {
@@ -556,7 +709,7 @@ int main(int argc, char **argv) {
         }
         Cf c; if (!runblank(t, &c)) goto bad;
         Cf G = fsub(&forms[g].F, A);
-        if (!member(&c, &G)) { snprintf(why, sizeof why, "the configuration after START is not in form %s", forms[g].name); goto bad; }
+        if (!member(&c, &G, &forms[g].F, 0)) { snprintf(why, sizeof why, "the configuration after START is not in form %s", forms[g].name); goto bad; }
         printf("PASS %s (non-halting, %d forms)\n", spec, nforms); return 0;
     }
     if (cycled) printf("PASS %s (non-halting)\n", spec); else printf("RULES OK %s %d\n", spec, nrules);
