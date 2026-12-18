@@ -100,7 +100,7 @@ int main(int argc, char **argv) {
         }
         if (sd[0][0] != 0) { fprintf(stderr, "reverse start does not loop on 0\n"); return 2; }
         rdR = sd; nR_ = (int)sn; tapeSets = sets; tapeAw = aw;
-        if (!(sets[0 + (A[0][0] >> 6)] >> (A[0][0] & 63) & 1)) { printf("TAPE: the blank tape is not allowed by the regex\n"); return 1; }
+        if (!getenv("START_T") && !(sets[0 + (A[0][0] >> 6)] >> (A[0][0] & 63) & 1)) { printf("TAPE: the blank tape is not allowed by the regex\n"); return 1; }
     }
     else {   /* side automata from files: "n" then n lines "d0 d1"; state 0 = start, must have d0 = 0 */
         for (int side = 0; side < 2; side++) {
