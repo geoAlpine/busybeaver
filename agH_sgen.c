@@ -14,18 +14,23 @@
 #include <string.h>
 
 #define MAXI 400
-typedef struct { int t, v, sid; long c[3], k; } Item;     /* t 0: cell v;  t 1: block of set sid, exponent c.n + k */
+typedef struct { int t, v, sid, reg, ph; long c[6], k; } Item;   /* reg/ph: region (1 L, 2 M, 3 R) and phase in its word grid (cells only) */     /* t 0: cell v;  t 1: block of set sid, exponent c.n + k */
 typedef struct { int n; Item it[MAXI]; } Side;              /* it[0] nearest the head (R: it[0] is the head cell); always $ at the end */
 typedef struct { int st; Side L, R; } Form;
 
 static int NXs[6][2], WR[6][2], MV[6][2], HL[6][2];
 static int K, MINW, ANCH[2]; static long MINK[16];
-static int nset; static int nw[16], wl[16][8]; static char ws[16][8][33];
-static const char VN[3] = {'n', 'm', 'p'};
+static int nset; static int nw[16], wl[16][8], setreg[16]; static char ws[16][8][33];
+static int RLEN[4] = {1, 5, 5, 2};   /* region word lengths: L 5, M (the middle 5 cells, never folded) 5, R 2 */
+static Item nextc(const Item *x, int dir) { Item y; memset(&y, 0, sizeof y); int r = x->t ? setreg[x->sid] : x->reg; int ph = x->t ? (dir > 0 ? RLEN[r] - 1 : 0) : x->ph; y.reg = r; y.ph = ((ph + dir) % RLEN[r] + RLEN[r]) % RLEN[r]; return y; }
+#define NVAR 6
+static int nvmax = 3;   /* rule_check has 3 variables (n m p); NVMAX=6 only for a private test checker */
+static const char VN[NVAR] = {'n', 'm', 'p', 'q', 'r', 's'};
+static int zeroex(const Item *x) { for (int v = 0; v < NVAR; v++) if (x->c[v]) return 0; return !x->k; }
 
 static void pex(char *o, const long *c, long k) {
     int any = 0; o[0] = 0;
-    for (int v = 0; v < 3; v++) if (c[v]) { o += sprintf(o, "%s", any ? "+" : ""); if (c[v] != 1) o += sprintf(o, "%ld", c[v]); o += sprintf(o, "%c", VN[v]); any = 1; }
+    for (int v = 0; v < NVAR; v++) if (c[v]) { o += sprintf(o, "%s", any ? "+" : ""); if (c[v] != 1) o += sprintf(o, "%ld", c[v]); o += sprintf(o, "%c", VN[v]); any = 1; }
     if (k || !any) sprintf(o, "%s%ld", any ? "+" : "", k);
 }
 static void pblock(char *o, const Item *x) {
@@ -44,12 +49,13 @@ static void ptext(char *o, const Form *f) {
 
 /* ---- the forms table ---- */
 #define MAXN 20000
-static Form *FS; static char **TX; static int nf;
+static Form *FS; static char **TX, **KX; static int nf;
 static int lookup(const Form *f, int *isnew) {
-    char b[16384]; ptext(b, f);
-    for (int i = 0; i < nf; i++) if (!strcmp(TX[i], b)) { *isnew = 0; return i; }
+    char b[16384], t[16384]; ptext(b, f); strcpy(t, b);
+    { char *o = b + strlen(b); o += sprintf(o, " #"); for (int i = f->L.n - 1; i >= 0; i--) if (!f->L.it[i].t) o += sprintf(o, "%d%d", f->L.it[i].reg, f->L.it[i].ph); o += sprintf(o, "|"); for (int i = 0; i < f->R.n; i++) if (!f->R.it[i].t) o += sprintf(o, "%d%d", f->R.it[i].reg, f->R.it[i].ph); }
+    for (int i = 0; i < nf; i++) if (!strcmp(KX[i], b)) { *isnew = 0; return i; }
     if (nf == MAXN) { fprintf(stderr, "too many forms\n"); exit(2); }
-    FS[nf] = *f; TX[nf] = strdup(b); *isnew = 1; return nf++;
+    FS[nf] = *f; TX[nf] = strdup(t); KX[nf] = strdup(b); *isnew = 1; return nf++;
 }
 
 static void ins(Side *s, int at, Item x) { if (s->n == MAXI) { fprintf(stderr, "side too long\n"); exit(2); } memmove(&s->it[at + 1], &s->it[at], sizeof(Item) * (s->n - at)); s->it[at] = x; s->n++; }
@@ -64,7 +70,7 @@ static int wordat(const Side *s, int a, int lim, int S, int j, int side, int fro
         /* outward cells a..a+L-1.  R: tape order = outward.  L: tape order = inward (reverse) */
         int ti = side ? i : L - 1 - i;
         (void)fromfar;
-        const Item *x = &s->it[a + i]; if (x->t || x->v != ws[S][j][ti] - '0') return 0;
+        const Item *x = &s->it[a + i]; if (x->t || x->v != ws[S][j][ti] - '0' || x->reg != setreg[S] || x->ph != ti) return 0;
     }
     return 1;
 }
@@ -109,9 +115,9 @@ static int fold(Side *s, int side) {
     }
     /* merge adjacent blocks of one set */
     for (int j = 0; j + 1 < s->n; j++) if (s->it[j].t && s->it[j + 1].t && s->it[j].sid == s->it[j + 1].sid) {
-        for (int v = 0; v < 3; v++) s->it[j].c[v] += s->it[j + 1].c[v]; s->it[j].k += s->it[j + 1].k; del(s, j + 1); j--; }
+        for (int v = 0; v < NVAR; v++) s->it[j].c[v] += s->it[j + 1].c[v]; s->it[j].k += s->it[j + 1].k; del(s, j + 1); j--; }
     /* drop empty constant blocks */
-    for (int j = 0; j < s->n; j++) if (s->it[j].t && !s->it[j].c[0] && !s->it[j].c[1] && !s->it[j].c[2] && !s->it[j].k) { del(s, j); j--; }
+    for (int j = 0; j < s->n; j++) if (s->it[j].t && zeroex(&s->it[j])) { del(s, j); j--; }
     dropz(s);
     return 1;
 }
@@ -122,7 +128,7 @@ static int canon(Form *f, char *asg) {
     int nv = 0; asg[0] = 0;
     Side *sd[2] = {&f->L, &f->R};
     for (int s = 0; s < 2; s++) for (int j = 0; j < sd[s]->n; j++) if (sd[s]->it[j].t) {
-        if (nv == 3) return 0;
+        if (nv == nvmax) return 0;
         Item *x = &sd[s]->it[j]; long keep = x->k < MINK[x->sid] ? x->k : MINK[x->sid];
         char e[64]; pex(e, x->c, x->k - keep);
         asg += sprintf(asg, " %c:=%s", VN[nv], e);
@@ -140,11 +146,11 @@ static int need(const Form *f) {
     return 0;
 }
 static void step(Form *f) {
-    if (f->R.n == 0) ins(&f->R, 0, cell(0));
+    if (f->R.n == 0) { Item y = f->L.n ? nextc(&f->L.it[0], 1) : cell(0); y.v = 0; ins(&f->R, 0, y); }
     int b = f->R.it[0].v, st = f->st;
     f->R.it[0].v = WR[st][b];
     if (MV[st][b] > 0) { Item x = f->R.it[0]; del(&f->R, 0); ins(&f->L, 0, x); }
-    else { Item x = f->L.n ? f->L.it[0] : cell(0); if (f->L.n) del(&f->L, 0); ins(&f->R, 0, x); }
+    else { Item x; if (f->L.n) { x = f->L.it[0]; del(&f->L, 0); } else { x = nextc(&f->R.it[0], -1); x.v = 0; } ins(&f->R, 0, x); }
     f->st = NXs[st][b];
 }
 
@@ -158,17 +164,24 @@ int main(int argc, char **argv) {
     ANCH[0] = argc > 8 ? atoi(argv[8]) : 0; ANCH[1] = argc > 9 ? atoi(argv[9]) : 0;
     for (int s = 0; s < 6; s++) for (int r = 0; r < 2; r++) { const char *t = spec + 7 * s + 3 * r;
         HL[s][r] = t[2] == '-'; WR[s][r] = HL[s][r] ? 0 : t[0] - '0'; MV[s][r] = t[1] == 'R' ? 1 : -1; NXs[s][r] = HL[s][r] ? 0 : t[2] - 'A'; }
-    { char *p = strdup(argv[5]); char *sv1, *sv2; for (char *g = strtok_r(p, ";", &sv1); g; g = strtok_r(0, ";", &sv1)) { char *q = strdup(g); int n = 0; for (char *w = strtok_r(q, ",", &sv2); w; w = strtok_r(0, ",", &sv2)) { strcpy(ws[nset][n], w); wl[nset][n] = strlen(w); n++; } nw[nset] = n;
+    { char *p = strdup(argv[5]); char *sv1, *sv2; for (char *g = strtok_r(p, ";", &sv1); g; g = strtok_r(0, ";", &sv1)) { char *q = strdup(g); int n = 0; setreg[nset] = 0; if (q[1] == ':') { setreg[nset] = q[0] == 'L' ? 1 : q[0] == 'M' ? 2 : 3; q += 2; } for (char *w = strtok_r(q, ",", &sv2); w; w = strtok_r(0, ",", &sv2)) { strcpy(ws[nset][n], w); wl[nset][n] = strlen(w); n++; } nw[nset] = n;
         for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) if (strcmp(ws[nset][i], ws[nset][j]) > 0) { char t[33]; strcpy(t, ws[nset][i]); strcpy(ws[nset][i], ws[nset][j]); strcpy(ws[nset][j], t); int u = wl[nset][i]; wl[nset][i] = wl[nset][j]; wl[nset][j] = u; }
         nset++; } }
+    if (getenv("NVMAX")) nvmax = atoi(getenv("NVMAX"));
     if (getenv("MINK")) { char *q = getenv("MINK"); for (int i = 0; i < 16 && *q; i++) { MINK[i] = strtol(q, &q, 10); if (*q == ',') q++; } }
-    FS = malloc(sizeof(Form) * MAXN); TX = malloc(sizeof(char *) * MAXN);
+    FS = malloc(sizeof(Form) * MAXN); TX = malloc(sizeof(char *) * MAXN); KX = malloc(sizeof(char *) * MAXN);
     /* the INIT configuration */
     long span = 1L << 22; unsigned char *tp = calloc(2 * span, 1); long p = span, lo = p, hi = p; int st = 0;
     for (long i = 0; i < T0; i++) { int x = tp[p]; if (HL[st][x]) { printf("halts\n"); return 1; } tp[p] = WR[st][x]; p += MV[st][x]; st = NXs[st][x]; if (p < lo) lo = p; if (p > hi) hi = p; }
     Form f0; memset(&f0, 0, sizeof f0); f0.st = st;
-    for (long q = p - 1; q >= lo; q--) f0.L.it[f0.L.n++] = cell(tp[q]);
-    for (long q = p; q <= hi; q++) f0.R.it[f0.R.n++] = cell(tp[q]);
+    long MID = lo + atol(getenv("MID"));
+    #define TAG(q) do { Item y = cell(tp[q]); if (q < MID) { y.reg = 1; y.ph = (int)((((q) - MID) % 5 + 5) % 5); } else if (q < MID + 5) { y.reg = 2; y.ph = (int)((q) - MID); } else { y.reg = 3; y.ph = (int)(((q) - MID - 5) % 2); } SIDE.it[SIDE.n++] = y; } while (0)
+    #define SIDE f0.L
+    for (long q = p - 1; q >= lo; q--) TAG(q);
+    #undef SIDE
+    #define SIDE f0.R
+    for (long q = p; q <= hi; q++) TAG(q);
+    #undef SIDE
     char asg0[256]; if (!canon(&f0, asg0)) { printf("INIT: too many blocks\n"); return 1; }
     int isn; lookup(&f0, &isn);
     out = fopen(argv[6], "w");
@@ -179,7 +192,7 @@ int main(int argc, char **argv) {
         sprintf(NAME[u], "N%d", u);
         Form f = FS[u]; int nd = need(&f);
         char *o = body; o[0] = 0;
-        if (nd == 3) { printf("HALT reached in %s: %s\n", NAME[u], TX[u]); int z = u, d = 0; while (z && d < 60) { printf("  <%c N%d: %s\n", PJ[z], PAR[z], TX[PAR[z]]); z = PAR[z]; d++; } return 1; }
+        if (nd == 3) { printf("HALT reached in %s: %s\n", NAME[u], TX[u]); int z = u, d = 0; while (z && d < 400) { printf("  <%c N%d: %s\n", PJ[z], PAR[z], TX[PAR[z]]); z = PAR[z]; d++; } return 1; }
         if (nd == 1 || nd == 2) {
             Side *s = nd == 1 ? &f.L : &f.R; Item B = s->it[0];
             if (B.k >= 1) {
@@ -189,23 +202,23 @@ int main(int argc, char **argv) {
                     int L = wl[B.sid][j];
                     for (int q = 0; q < L; q++) { int ti = nd == 1 ? L - 1 - q : q; /* outward order */ (void)ti; }
                     /* insert the word next to the head: outward order cells */
-                    for (int q = L - 1; q >= 0; q--) { int ti = nd == 1 ? L - 1 - q : q; ins(t, 0, cell(ws[B.sid][j][ti] - '0')); }
-                    if (!t->it[L].c[0] && !t->it[L].c[1] && !t->it[L].c[2] && !t->it[L].k) del(t, L);
+                    for (int q = L - 1; q >= 0; q--) { int ti = nd == 1 ? L - 1 - q : q; Item y = cell(ws[B.sid][j][ti] - '0'); y.reg = setreg[B.sid]; y.ph = ti; ins(t, 0, y); }
+                    if (zeroex(&t->it[L])) del(t, L);
                     int c = lookup(&g, &isn); if (isn) { PAR[c] = u; PJ[c] = 'W'; } o += sprintf(o, " N%d", c);
                 }
                 o += sprintf(o, "\n");
             } else {
-                int v = -1; for (int q = 0; q < 3; q++) if (B.c[q]) { v = q; break; }
+                int v = -1; for (int q = 0; q < NVAR; q++) if (B.c[q]) { v = q; break; }
                 if (v < 0) { printf("internal: empty block\n"); return 1; }
                 Form g0 = f, g1 = f;
                 Side *s0[2] = {&g0.L, &g0.R}, *s1[2] = {&g1.L, &g1.R};
                 for (int sd = 0; sd < 2; sd++) {
-                    for (int j = 0; j < s0[sd]->n; j++) { Item *x = &s0[sd]->it[j]; if (x->t && x->c[v]) { x->k += 0; x->c[v] = 0; if (!x->c[0] && !x->c[1] && !x->c[2] && !x->k) { del(s0[sd], j); j--; } } }
+                    for (int j = 0; j < s0[sd]->n; j++) { Item *x = &s0[sd]->it[j]; if (x->t && x->c[v]) { x->k += 0; x->c[v] = 0; if (zeroex(x)) { del(s0[sd], j); j--; } } }
                     for (int j = 0; j < s1[sd]->n; j++) { Item *x = &s1[sd]->it[j]; if (x->t && x->c[v]) x->k += x->c[v]; }
                     dropz(s0[sd]);
                     /* merge equal neighbours after a block vanished */
                     for (int j = 0; j + 1 < s0[sd]->n; j++) if (s0[sd]->it[j].t && s0[sd]->it[j + 1].t && s0[sd]->it[j].sid == s0[sd]->it[j + 1].sid) {
-                        for (int q = 0; q < 3; q++) s0[sd]->it[j].c[q] += s0[sd]->it[j + 1].c[q]; s0[sd]->it[j].k += s0[sd]->it[j + 1].k; del(s0[sd], j + 1); j--; }
+                        for (int q = 0; q < NVAR; q++) s0[sd]->it[j].c[q] += s0[sd]->it[j + 1].c[q]; s0[sd]->it[j].k += s0[sd]->it[j + 1].k; del(s0[sd], j + 1); j--; }
                 }
                 int c0 = lookup(&g0, &isn); if (isn) { PAR[c0] = u; PJ[c0] = 'V'; } int c1 = lookup(&g1, &isn); if (isn) { PAR[c1] = u; PJ[c1] = 'V'; }
                 o += sprintf(o, "SPLITVAR %c N%d N%d\n", VN[v], c0, c1);
@@ -216,7 +229,7 @@ int main(int argc, char **argv) {
             while (n < gmax) { if (need(&g)) break; step(&g); n++; }
             if (n >= 1000000 && gmax >= 1000000) { printf("GO too long from %s: %s\n", NAME[u], TX[u]); return 1; }
             if (getenv("DBG2")) { char b[16384]; ptext(b, &g); fprintf(stderr, "pre-fold from N%d: %s\n", u, b); }
-            char asg[256]; if (!canon(&g, asg)) { printf("more than 3 blocks after GO from %s\n", NAME[u]); return 1; }
+            char asg[256]; if (!canon(&g, asg)) { char b[16384]; ptext(b, &g); printf("more than 3 blocks after GO from %s: %s\n   from %s\n", NAME[u], b, KX[u]); { int z = u, d = 0; while (z && d < 40) { printf("  <%c N%d: %s\n", PJ[z], PAR[z], KX[PAR[z]]); z = PAR[z]; d++; } } return 1; }
             int c = lookup(&g, &isn); if (isn) { PAR[c] = u; PJ[c] = 'G'; }
             o += sprintf(o, "GO\nSTEP %ld\nTO N%d%s\n", n, c, asg);
         }
