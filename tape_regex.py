@@ -8,6 +8,8 @@ The language used is  { w : 0^i w 0^j in 0*(REGEX)0* for some i, j, after removi
 Output file: "n" / "accepting ids" line / n lines "d0 d1"; state 0 = start.
 
     python3 tape_regex.py 'REGEX' OUTFILE
+    python3 tape_regex.py --cert SPEC 'REGEX with head tokens' OUTFILE    (certificate DFA directly; tokens
+        <A0>..<F1> one head letter, <A.> state A on either symbol, <.1> any state on 1, <*> any head letter)
 """
 import sys
 
@@ -57,6 +59,16 @@ class P:
             self.i += 1; a = self.alt()
             assert self.peek() == ")", "missing )"; self.i += 1
             return a
+        if c == "<":
+            j = self.s.index(">", self.i); tok = self.s[self.i + 1:j]; self.i = j + 1
+            if tok == "*":
+                lets = list(range(2, 14))
+            else:
+                f, b = tok[0], tok[1]
+                lets = [2 + 2 * (ord(ff) - 65) + int(bb) for ff in ("ABCDEF" if f == "." else f) for bb in ("01" if b == "." else b)]
+            a = ("sym", lets[0])
+            for x in lets[1:]: a = ("alt", a, ("sym", x))
+            return a
         assert c in ("0", "1"), f"unexpected {c!r} at {self.i}"
         self.i += 1
         return ("sym", int(c))
@@ -93,7 +105,7 @@ def nfa(ast):
     return s, e, eps, sym
 
 
-def dfa(regex):
+def dfa(regex, NA=2):
     ast = ("cat", ("cat", ("star", ("sym", 0)), P(regex).alt()), ("star", ("sym", 0)))
     s, e, eps, sym = nfa(ast)
 
@@ -120,7 +132,7 @@ def dfa(regex):
     i = 0
     while i < len(order):
         S = order[i]; row = []
-        for x in (0, 1):
+        for x in range(NA):
             T = close({y for a in S for y in sym.get((a, x), [])})
             if T not in ids: ids[T] = len(order); order.append(T)
             row.append(ids[T])
@@ -132,7 +144,7 @@ def dfa(regex):
         sig = {}
         new = []
         for q in range(len(order)):
-            key = (cls[q], cls[trans[q][0]], cls[trans[q][1]])
+            key = (cls[q],) + tuple(cls[trans[q][x]] for x in range(NA))
             new.append(sig.setdefault(key, len(sig)))
         if len(sig) == len(set(cls)):
             cls = new; break
@@ -141,11 +153,22 @@ def dfa(regex):
     ren = {cls[0]: 0}
     for q in range(len(order)):
         ren.setdefault(cls[q], len(ren))
-    n = len(ren); d = [[0, 0] for _ in range(n)]; A = [0] * n
+    n = len(ren); d = [[0] * NA for _ in range(n)]; A = [0] * n
     for q in range(len(order)):
-        c = ren[cls[q]]; d[c] = [ren[cls[trans[q][0]]], ren[cls[trans[q][1]]]]; A[c] = int(acc[q])
+        c = ren[cls[q]]; d[c] = [ren[cls[trans[q][x]]] for x in range(NA)]; A[c] = int(acc[q])
     return n, A, d
 
+
+if __name__ == "__main__" and len(sys.argv) > 3 and sys.argv[1] == "--cert":
+    # python3 tape_regex.py --cert SPEC 'REGEX over 0 1 and head tokens <A0>..<F1>, <A.>, <.1>, <*>' OUTFILE
+    # -> a certificate DFA (cert_check format) for exactly that language (blank-invariant at both ends)
+    spec, rx, out = sys.argv[2], sys.argv[3], sys.argv[4]
+    n, A, d = dfa(rx, NA=14)
+    with open(out, "w") as f:
+        f.write(f"{spec}\n{n}\n")
+        for q in range(n): f.write(f"{A[q]} " + " ".join(map(str, d[q])) + "\n")
+    print(f"{out}: certificate DFA with {n} states")
+    sys.exit(0)
 
 if __name__ == "__main__":
     n, A, d = dfa(sys.argv[1])
