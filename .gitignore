@@ -28,3 +28,4 @@ _build/
 /tcounter_dump
 /tcounter_detach
 /tcounter_sweep
+/tcounter_inc
