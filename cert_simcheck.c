@@ -1,6 +1,7 @@
 /* cert_simcheck.c (2026-12-18, bear): a second, independent cross-check of a certificate (cert_check.c format):
  * run the machine from the blank tape for N steps and check that EVERY configuration reached is accepted by
  * the DFA (word = the tape from min(leftmost 1, head) to max(rightmost 1, head), head letter at the head).
+ * With a START t line, only the configurations from step t on are checked.
  * It cannot prove anything; it catches a checker bug or a mis-encoded certificate, and it reports HALT if the
  * machine halts within N steps (then the certificate must have failed cert_check).
  *   ./_build/cert_simcheck CERTFILE N        -> OK / BAD <step> / HALT <step>
@@ -15,6 +16,8 @@ int main(int argc, char **argv) {
     long long N = atoll(argv[2]);
     FILE *F = fopen(argv[1], "r"); char spec[128];
     if (!F || fscanf(F, "%127s %d", spec, &n) != 2) return 2;
+    long long startT = 0;
+    { long pos = ftell(F); char w[16]; if (fscanf(F, "%15s", w) == 1 && !strcmp(w, "START")) { if (fscanf(F, "%lld", &startT) != 1) return 2; } else fseek(F, pos, SEEK_SET); }
     for (int q = 0; q < n; q++) { if (fscanf(F, "%d", &acc[q]) != 1) return 2; for (int a = 0; a < NL; a++) if (fscanf(F, "%d", &dl[q][a]) != 1) return 2; }
     int W[6][2], M[6][2], X[6][2], Hl[6][2];
     for (int f = 0; f < 6; f++) for (int b = 0; b < 2; b++) {
@@ -28,7 +31,7 @@ int main(int argc, char **argv) {
         if (hi1 < lo1) { a = p; b = p; }
         int q = 0;
         for (long u = a; u <= b; u++) q = dl[q][u == p ? 2 + 2 * st + t[u] : t[u]];
-        if (!acc[q]) { printf("BAD %lld\n", i); return 1; }
+        if (i >= startT && !acc[q]) { printf("BAD %lld\n", i); return 1; }
         if (i == N) break;
         int s = t[p];
         if (Hl[st][s]) { printf("HALT %lld\n", i); return 1; }

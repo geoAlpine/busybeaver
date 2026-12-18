@@ -9,6 +9,9 @@
  * Certificate: a complete DFA over these 14 letters (states 0..n-1, start 0).  K = the words it accepts.
  * The checker verifies
  *   (C1) init:      h(A,0) is accepted                                         (blank tape, state A)
+ *        or, if the file has a line "START t" after n:  the checker itself runs the machine t steps from the
+ *        blank tape, requires that it does not halt in those t steps, and requires that the word of the
+ *        configuration reached (cells from min(first 1, head) to max(last 1, head)) is accepted
  *   (C2) left pad:  delta(0,'0') == 0               => w in K  <=>  0w in K
  *   (C3) right pad: for every state X reachable by {0,1}* h {0,1}*:  X accepting => delta(X,'0') accepting
  *                                                   => w in K  =>  w0 in K   (w well formed)
@@ -19,7 +22,8 @@
  *   (C5) no halt:   for every p reachable by {0,1}* and every halting (f,b):  L01(p.h(f,b)) is empty
  *
  * Soundness (why C1-C5 imply that the machine never halts from the blank tape): let R = the configurations
- * that have at least one well-formed word in K.  C1: the initial configuration is in R.  Take c in R with word
+ * that have at least one well-formed word in K.  C1: the initial configuration (or, with START t, the
+ * configuration after t steps, the steps before it being run here without a halt) is in R.  Take c in R with word
  * w = u h(f,b) v in K.  By C2 and C3 we may pad w with a 0 on the side the head moves to, so the neighbour
  * cell x is present in the word; C4 (with p = delta(0,u), u in {0,1}*) then gives a word of the successor
  * configuration in K.  So R contains every configuration reached from the blank tape.  C5: no word of a
@@ -28,7 +32,8 @@
  * Inclusion L01(X) <= L01(Y) is computed exactly as the greatest fixpoint of
  *        X <= Y  iff  (X accepting => Y accepting)  and  delta(X,0) <= delta(Y,0)  and  delta(X,1) <= delta(Y,1)
  *
- * Certificate file format (text):  SPEC on the first line (bbchallenge notation), then "n", then n lines
+ * Certificate file format (text):  SPEC on the first line (bbchallenge notation), then "n", optionally a line
+ *   "START t", then n lines
  *   "<accepting 0/1> <14 successor states>"   (letters in the order 0, 1, h(A,0), h(A,1), ..., h(F,1)).
  *
  *   cc -O2 -o _build/cert_check cert_check.c
@@ -62,6 +67,8 @@ int main(int argc, char **argv) {
                 return fail("format: spec letters");
             HALT[f][b] = 0; W[f][b] = t[0] - '0'; MV[f][b] = t[1] == 'R' ? 1 : -1; NX[f][b] = t[2] - 'A';
         }
+    long long startT = 0;
+    { long pos = ftell(F); char w[16]; if (fscanf(F, "%15s", w) == 1 && !strcmp(w, "START")) { if (fscanf(F, "%lld", &startT) != 1 || startT < 0) return fail("format: START"); } else fseek(F, pos, SEEK_SET); }
     for (int q = 0; q < n; q++) {
         if (fscanf(F, "%d", &acc[q]) != 1 || (acc[q] != 0 && acc[q] != 1)) return fail("format: accepting flag");
         for (int a = 0; a < NL; a++)
@@ -96,7 +103,23 @@ int main(int argc, char **argv) {
     }
 
     /* C1 */
-    if (!acc[dl[0][H(0, 0)]]) return fail("C1 init: h(A,0) not accepted");
+    if (startT == 0) { if (!acc[dl[0][H(0, 0)]]) return fail("C1 init: h(A,0) not accepted"); }
+    else {
+        long S = 1L << 24; unsigned char *tp = calloc(2 * S, 1); long p = S, lo = S, hi = S; int st = 0;
+        if (!tp) return fail("C1 start: out of memory");
+        for (long long i = 0; i < startT; i++) {
+            int b = tp[p];
+            if (HALT[st][b]) return fail("C1 start: the machine halts before step START");
+            tp[p] = W[st][b]; p += MV[st][b]; st = NX[st][b];
+            if (p < lo) lo = p;
+            if (p > hi) hi = p;
+            if (p < 1 || p > 2 * S - 2) return fail("C1 start: tape too small for START");
+        }
+        long a = lo, b = hi; while (a < p && !tp[a]) a++; while (b > p && !tp[b]) b--;
+        int q = 0; for (long u = a; u <= b; u++) q = dl[q][u == p ? H(st, tp[u]) : tp[u]];
+        if (!acc[q]) return fail("C1 start: the configuration after START steps is not accepted");
+        free(tp);
+    }
     /* C2 */
     if (dl[0][0] != 0) return fail("C2 left pad: delta(start,'0') != start");
     /* C3 */
@@ -122,6 +145,6 @@ int main(int argc, char **argv) {
             }
         }
     }
-    printf("PASS %s n=%d\n", spec, n);
+    if (startT) printf("PASS %s n=%d START %lld\n", spec, n, startT); else printf("PASS %s n=%d\n", spec, n);
     return 0;
 }

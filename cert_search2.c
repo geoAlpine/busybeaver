@@ -16,6 +16,7 @@
  *   ./_build/cert_search2 SPEC K C OUTFILE        -> FOUND n=.. / HALTREACH / TOOBIG
  *   ./_build/cert_search2 SPEC FILE LFILE RFILE OUTFILE   (side automata from files)
  *   ./_build/cert_search2 SPEC TAPE AFILE OUTFILE         (tape regex DFA from tape_regex.py; leaks = moves that leave it)
+ *   env START_T=t: start from the configuration after t steps (the certificate gets a START t line)
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -130,7 +131,22 @@ int main(int argc, char **argv) {
 #define IDX(l, h, r) (((size_t)(l) * 12 + (h)) * (size_t)nR + (r))
 #define TAPEOK(l, h, r) (!tapeA || (tapeSets[(size_t)(r) * tapeAw + (tapeA[l][(h) & 1] >> 6)] >> (tapeA[l][(h) & 1] & 63) & 1))
 #define PUSH(l, h, r) do { if (!TAPEOK(l, h, r)) { leaks++; if (getenv("WITNESS") && leaks <= 5) printf("  leak: from L%d %c%d R%d by rule -> L%d %c%d R%d\n", (int)(curk == (size_t)-1 ? 0 : (queue[curk] / nR) / 12), 'A' + (int)((queue[curk] / nR) % 12) / 2, (int)((queue[curk] / nR) % 12) % 2, (int)(queue[curk] % nR), (int)(l), 'A' + (h) / 2, (h) % 2, (int)(r)); break; } size_t _k = IDX(l, h, r); if (!(seen[_k >> 3] & (1 << (_k & 7)))) { seen[_k >> 3] |= 1 << (_k & 7); if (qt == qcap) { qcap *= 2; queue = realloc(queue, qcap * 8); par = realloc(par, qcap * 8); } par[qt] = curk; queue[qt++] = _k; } } while (0)
-    PUSH(0, 0, 0);
+    long long startT = getenv("START_T") ? atoll(getenv("START_T")) : 0;
+    if (startT == 0) PUSH(0, 0, 0);
+    else {   /* start from the configuration reached after START_T steps (cert_check re-runs these steps itself) */
+        long S = 1L << 24; unsigned char *tp = calloc(2 * S, 1); long p = S, lo = S, hi = S; int st = 0;
+        for (long long i = 0; i < startT; i++) {
+            int b = tp[p]; if (HL[st][b]) { printf("HALTS before START_T\n"); return 1; }
+            tp[p] = W[st][b]; p += MV[st][b]; st = NX[st][b];
+            if (p < lo) lo = p;
+            if (p > hi) hi = p;
+        }
+        long a = lo, bb = hi; while (a < p && !tp[a]) a++; while (bb > p && !tp[bb]) bb--;
+        int ql = 0; for (long u = a; u < p; u++) ql = rd[ql][tp[u]];
+        int qr = 0; for (long u = bb; u > p; u--) qr = rdR[qr][tp[u]];
+        if (!TAPEOK(ql, 2 * st + tp[p], qr)) { printf("START configuration is outside the tape regex\n"); return 1; }
+        PUSH(ql, 2 * st + tp[p], qr); free(tp);
+    }
     while (qh < qt) {
         curk = qh; size_t k = queue[qh++]; int r = k % nR; size_t t = k / nR; int h = t % 12; int l = (int)(t / 12);
         int f = h / 2, b = h % 2;
@@ -206,7 +222,7 @@ int main(int argc, char **argv) {
     map[cls[0]] = nx++; for (int i = 0; i < nr; i++) if (map[cls[i]] < 0) map[cls[i]] = nx++;
     int *rep = malloc(sizeof(int) * ncl); for (int i = 0; i < nr; i++) rep[map[cls[i]]] = i;
     FILE *O = fopen((fromfile && !tapemode) ? argv[5] : argv[4], "w");
-    fprintf(O, "%s\n%d\n", spec, ncl);
+    fprintf(O, "%s\n%d\n", spec, ncl); if (startT) fprintf(O, "START %lld\n", startT);
     for (int s = 0; s < ncl; s++) { int q = order[rep[s]]; fprintf(O, "%d", acc[q]); for (int a = 0; a < NL; a++) fprintf(O, " %d", map[cls[rid[dl[q][a]]]]); fprintf(O, "\n"); }
     fclose(O);
     printf("FOUND n=%d abstract=%zu sides=%d,%d leaks=%zu\n", ncl, qt, n, nR, leaks);
