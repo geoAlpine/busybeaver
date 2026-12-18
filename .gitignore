@@ -27,3 +27,4 @@ _build/
 /tcounter_step
 /tcounter_dump
 /tcounter_detach
+/tcounter_sweep
