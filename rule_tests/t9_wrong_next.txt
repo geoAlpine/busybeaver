@@ -1,0 +1,29 @@
+# walker: A runs right over 1^n, writes a 1, B runs back, repeat.  1^n grows by one per lap.
+SPEC 1LB1RA_0RA1LB_------_------_------_------
+# A moves right across 1^n (0 steps at n=0, so not positive)
+RULE right INDUCTION n
+P A | 1^n
+Q A 1^n |
+BASE
+INDSTEP
+STEP 1
+APPLY right
+END
+# B moves left across 1^n, then turns at the 0
+RULE left INDUCTION n
+P B 0 1^n | 1
+Q A 0 | 1^n+1
+BASE
+STEP 2
+INDSTEP
+STEP 1
+APPLY left
+END
+RULE lap DIRECT
+P A $ | 1^n+1 $
+Q A $ | 1^n+2 $
+APPLY right n:=n+1
+STEP 1
+APPLY left
+END
+CYCLE lap START 2 AT n=0 NEXT n:=n+2

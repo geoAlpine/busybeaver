@@ -1,0 +1,5 @@
+SPEC 1LB1RA_0RA1LB_------_------_------_------
+RULE same DIRECT
+P A | 01^n
+Q A | 10^n
+END

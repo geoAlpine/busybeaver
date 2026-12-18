@@ -1,0 +1,435 @@
+/* rule_check.c (2026-12-18, bear, agent F): an independent checker for non-halting proofs written with
+ * SYMBOLIC EXPONENTS and INDUCTION ("rule" certificates).  It complements cert_check.c (regular languages),
+ * which cannot express counting relations such as "while there is a defect, the left block is long".
+ *
+ *   ./_build/rule_check CERTFILE      -> "PASS <spec> (non-halting)"   if a CYCLE line is verified
+ *                                        "RULES OK <spec> <r>"          if all r rules hold but there is no CYCLE
+ *                                        "FAIL line <l>: <reason>"      otherwise
+ *
+ * ---------------------------------------------------------------------------------------------------------
+ * Objects.
+ *   Variables n, m, p range over the naturals 0, 1, 2, ...  An exponent is  c_n*n + c_m*m + c_p*p + k  with
+ *   natural coefficients.  A configuration (a "form") is
+ *       state,  L = x_1 ... x_r  (tape left of the head, far end first),  R = y_1 ... y_s (head cell first)
+ *   where every x_i / y_j is a word over {0,1} raised to an exponent.  A side may be marked with $ (written
+ *   at its far end): then beyond it the tape is blank (all 0).  A side without $ is a WINDOW: the cells
+ *   beyond it are unknown context, and a proof may never read them.  The head reads the first cell of R
+ *   (if R is empty and marked $, a blank 0).
+ *
+ * Certificate (text; '#' starts a comment):
+ *   SPEC <machine in bbchallenge notation>
+ *   RULE <name> DIRECT | RULE <name> INDUCTION <var>
+ *   P <state> <L tokens> | <R tokens>          tokens: 0110  or  10^2n+1  ($ first in L / last in R = blank end)
+ *   Q <state> <L tokens> | <R tokens>
+ *   DIRECT proof:     lines  STEP <k>  |  APPLY <rule> [v:=expr ...]   then END
+ *   INDUCTION proof:  BASE  <lines>  INDSTEP  <lines>  END
+ *   CYCLE <rule> START <t> AT [v=<int> ...] NEXT [v:=expr ...]
+ *
+ * What is checked.
+ *   STEP k   : k machine steps on the symbolic form.  A step needs the head cell CONCRETE: it must be a
+ *              literal cell (a word with a constant exponent, which is expanded into cells).  A cell inside
+ *              a block with a variable exponent is never read: "head crosses an exponent" is a failure.
+ *              So a run of STEPs is the same computation for every value of the variables.  Reading a
+ *              halting transition, or a cell beyond a window side, is a failure.
+ *   APPLY    : an earlier rule (or, in INDSTEP, the rule being proved, see below) instantiated with the
+ *              substitution v := expr (natural coefficients, so naturals go to naturals).  The current form
+ *              must be  (context) + P'  on each side (P' = the instantiated P; on a $ side of P' the side
+ *              must match whole) and the state must agree; it becomes (context) + Q'.
+ *   RULE     : DIRECT: starting from P, the proof lines end exactly at Q.
+ *              INDUCTION v: BASE starts from P[v:=0] and ends at Q[v:=0]; INDSTEP starts from P[v:=v+1] and
+ *              ends at Q[v:=v+1], and may APPLY the rule itself only with v := v (other variables free).
+ *   CYCLE    : rule X is POSITIVE (every instance makes >= 1 machine step), Q_X equals P_X[NEXT] as forms,
+ *              and the configuration reached from the blank tape after t steps (run here, no halt allowed) is
+ *              (context) + P_X(AT).
+ *   Forms are compared by a canonical form (below); equal canonical forms denote equal tapes for every
+ *   value of the variables.  The canonical form is not complete (two equal families may print differently):
+ *   that only makes the checker refuse, never accept wrongly.
+ *
+ * Soundness.
+ *   (1) A STEP sequence only reads concrete cells, which are the same cells for all variable values, and
+ *       never reads beyond a window; so for every value of the variables and every context, the machine
+ *       goes from the start form to the end form in exactly that many steps without halting.
+ *   (2) APPLY of a proven rule replaces an instance of P by the same instance of Q; contexts are untouched
+ *       because the rule's proof never read them.  Padding a $ side with 0s at its far end and the canonical
+ *       rewrites (w^(e+k) = w^e w^k, primitive roots, c (u c)^e = (c u)^e c, w^e w^f = w^(e+f), dropping
+ *       blank cells at a $ end) are identities of strings, so the matching is exact.
+ *   (3) INDUCTION: by induction on v, for all values of the other variables; INDSTEP only uses the claim at
+ *       v (the same rule, v := v) to show it at v+1.  Rules are checked in file order, and APPLY only names
+ *       rules already checked (or the rule itself as above), so there is no circularity.
+ *   (4) POSITIVE: a proof with a STEP k >= 1, or with an APPLY of a positive rule, makes >= 1 step; for
+ *       INDUCTION the base must be positive and then the self-application counts as positive.
+ *   (5) CYCLE: the blank tape reaches C_0 = ctx + P(a_0); if C_i = ctx + P(a_i) then the rule takes it in
+ *       >= 1 steps to ctx + Q(a_i) = ctx + P(NEXT(a_i)) = C_{i+1}.  So the machine runs forever.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define NV 3
+static const char VN[NV] = {'n', 'm', 'p'};
+typedef struct { long c[NV], k; } Ex;
+typedef struct { char w[33]; int len; Ex e; } It;           /* word w raised to exponent e */
+typedef struct { It *v; int n, cap, bnd; } Side;            /* far end first; R is stored REVERSED */
+typedef struct { int st; Side L, R; } Cf;                   /* head reads the LAST cell of R */
+typedef struct { char name[64]; Cf P, Q; int pos, ind, indv; } Rule;
+
+static int W[6][2], MV[6][2], NX[6][2], HL[6][2];
+static Rule rules[512]; static int nrules;
+static int lineno; static char why[256];
+#define FAILX(...) do { snprintf(why, sizeof why, __VA_ARGS__); return 0; } while (0)
+
+static int isvar(Ex e) { for (int i = 0; i < NV; i++) if (e.c[i]) return 1; return 0; }
+static int exeq(Ex a, Ex b) { for (int i = 0; i < NV; i++) if (a.c[i] != b.c[i]) return 0; return a.k == b.k; }
+static int iteq(const It *a, const It *b) { return a->len == b->len && !memcmp(a->w, b->w, a->len) && exeq(a->e, b->e); }
+static void push(Side *s, It x) {
+    if (s->n == s->cap) { s->cap = s->cap ? 2 * s->cap : 16; s->v = realloc(s->v, sizeof(It) * s->cap); if (!s->v) { fprintf(stderr, "out of memory\n"); exit(3); } }
+    s->v[s->n++] = x;
+}
+static It lit(int b) { It x; memset(&x, 0, sizeof x); x.w[0] = '0' + b; x.len = 1; x.e.k = 1; return x; }
+static void sfree(Side *s) { free(s->v); s->v = 0; s->n = s->cap = 0; }
+
+/* canonical form of one side (see the header) */
+static void canon2(Side *s, int full) {
+    Side t = {0}; t.bnd = s->bnd;
+    for (int i = 0; i < s->n; i++) {
+        It x = s->v[i]; long reps = x.e.k;
+        if (isvar(x.e)) {
+            int p = 1; while (p < x.len && (x.len % p || memcmp(x.w, x.w + p, x.len - p))) p++;   /* primitive root */
+            int f = x.len / p; It b = x; b.len = p; b.w[p] = 0;
+            for (int v = 0; v < NV; v++) b.e.c[v] *= f;
+            b.e.k = 0; push(&t, b); reps = x.e.k * f; x = b;
+        }
+        if (reps > 50000000) { fprintf(stderr, "constant exponent too large\n"); exit(3); }
+        for (long r = 0; r < reps; r++) for (int j = 0; j < x.len; j++) push(&t, lit(x.w[j] - '0'));
+    }
+    for (int changed = full; changed;) {
+        changed = 0;
+        for (int i = 1; i < t.n; i++) {
+            It *a = &t.v[i - 1], *b = &t.v[i];
+            if (isvar(b->e) && !isvar(a->e) && a->w[0] == b->w[b->len - 1]) {   /* c (u c)^e  =  (c u)^e c */
+                It nb = *b; nb.w[0] = a->w[0]; memcpy(nb.w + 1, b->w, b->len - 1);
+                It na = *a; *a = nb; *b = na; changed = 1;
+            } else if (isvar(a->e) && isvar(b->e) && a->len == b->len && !memcmp(a->w, b->w, a->len)) {
+                for (int v = 0; v < NV; v++) a->e.c[v] += b->e.c[v];
+                memmove(b, b + 1, sizeof(It) * (t.n - i - 1)); t.n--; changed = 1; i--;
+            }
+        }
+    }
+    if (full && t.bnd) {   /* blank cells at the far end of a $ side */
+        int z = 0;
+        while (z < t.n) { It *x = &t.v[z]; int allz = 1; for (int j = 0; j < x->len; j++) if (x->w[j] != '0') allz = 0; if (!allz) break; z++; }
+        memmove(t.v, t.v + z, sizeof(It) * (t.n - z)); t.n -= z;
+    }
+    sfree(s); *s = t;
+}
+
+static void canon(Side *s) { canon2(s, 1); }
+
+/* pop the cell next to the head from a side: 0 ok, -1 crosses a variable exponent, -2 beyond a window */
+static int pop(Side *s, int *bit) {
+    for (;;) {
+        if (s->n == 0) { if (s->bnd) { *bit = 0; return 0; } return -2; }
+        It *x = &s->v[s->n - 1];
+        if (isvar(x->e)) return -1;
+        if (x->len == 1 && x->e.k == 1) { *bit = x->w[0] - '0'; s->n--; return 0; }
+        It y = *x; s->n--;               /* constant item: expand it into cells */
+        for (long r = 0; r < y.e.k; r++) for (int j = 0; j < y.len; j++) push(s, lit(y.w[j] - '0'));
+    }
+}
+
+static void pside(const Side *s, int rev) {
+    for (int j = 0; j < s->n; j++) {
+        const It *x = &s->v[rev ? s->n - 1 - j : j];
+        for (int i = 0; i < x->len; i++) putchar(x->w[rev ? x->len - 1 - i : i]);
+        if (isvar(x->e) || x->e.k != 1) {
+            printf("^"); int any = 0;
+            for (int v = 0; v < NV; v++) if (x->e.c[v]) { printf("%s%ld%c", any ? "+" : "", x->e.c[v], VN[v]); any = 1; }
+            if (x->e.k || !any) printf("%s%ld", any ? "+" : "", x->e.k);
+        }
+        putchar(' ');
+    }
+}
+static void pform_(const char *tag, const Cf *c) {   /* RULE_DEBUG=1: print a form */
+    if (!getenv("RULE_DEBUG")) return;
+    printf("  [%s] %c %s", tag, 'A' + c->st, c->L.bnd ? "$ " : ""); pside(&c->L, 0); printf("| "); pside(&c->R, 1); printf("%s\n", c->R.bnd ? "$" : "");
+}
+static int step(Cf *c, long k) {
+    for (long i = 0; i < k; i++) {
+        int b, z, r = pop(&c->R, &b);
+        if (r == -1) FAILX("head crosses an exponent (step %ld)", i + 1);
+        if (r == -2) FAILX("reads beyond the right window (step %ld)", i + 1);
+        if (HL[c->st][b]) FAILX("halts (state %c reads %d, step %ld)", 'A' + c->st, b, i + 1);
+        int wv = W[c->st][b];
+        if (MV[c->st][b] > 0) push(&c->L, lit(wv));
+        else {
+            push(&c->R, lit(wv));
+            r = pop(&c->L, &z);
+            if (r == -1) FAILX("head crosses an exponent (step %ld)", i + 1);
+            if (r == -2) FAILX("reads beyond the left window (step %ld)", i + 1);
+            push(&c->R, lit(z));
+        }
+        c->st = NX[c->st][b];
+    }
+    return 1;
+}
+
+/* ---- parsing ---- */
+static int pexpr(const char *s, Ex *e) {     /* "2n+m+3", "n", "0" */
+    memset(e, 0, sizeof *e);
+    if (!*s) return 0;
+    while (*s) {
+        long a = 1; int dig = 0;
+        if (*s >= '0' && *s <= '9') { a = strtol(s, (char **)&s, 10); dig = 1; }
+        int v = -1; for (int i = 0; i < NV; i++) if (*s == VN[i]) v = i;
+        if (v >= 0) { e->c[v] += a; s++; } else if (dig) e->k += a; else return 0;
+        if (*s == '+') { s++; if (!*s) return 0; } else if (*s) return 0;
+    }
+    return 1;
+}
+static int ptok(const char *t, It *x) {
+    memset(x, 0, sizeof *x);
+    const char *h = strchr(t, '^'); int L = h ? (int)(h - t) : (int)strlen(t);
+    if (L < 1 || L > 32) return 0;
+    for (int i = 0; i < L; i++) { if (t[i] != '0' && t[i] != '1') return 0; x->w[i] = t[i]; }
+    x->len = L;
+    if (h) return pexpr(h + 1, &x->e);
+    x->e.k = 1; return 1;
+}
+static int pform(char *s, Cf *c) {           /* "<state> <L tokens> | <R tokens>" */
+    memset(c, 0, sizeof *c);
+    char *tok[1024]; int nt = 0; for (char *p = strtok(s, " \t\r\n"); p && nt < 1024; p = strtok(0, " \t\r\n")) tok[nt++] = p;
+    if (nt < 2 || strlen(tok[0]) != 1 || tok[0][0] < 'A' || tok[0][0] > 'F') FAILX("form: bad state");
+    c->st = tok[0][0] - 'A';
+    int bar = -1; for (int i = 1; i < nt; i++) if (!strcmp(tok[i], "|")) { if (bar >= 0) FAILX("form: two bars"); bar = i; }
+    if (bar < 0) FAILX("form: no bar");
+    int i0 = 1; if (i0 < bar && !strcmp(tok[i0], "$")) { c->L.bnd = 1; i0++; }
+    for (int i = i0; i < bar; i++) { It x; if (!ptok(tok[i], &x)) FAILX("form: bad token %s", tok[i]); push(&c->L, x); }
+    int i1 = nt; if (i1 - 1 > bar && !strcmp(tok[i1 - 1], "$")) { c->R.bnd = 1; i1--; }
+    for (int i = i1 - 1; i > bar; i--) {      /* R reversed, words reversed */
+        It x; if (!ptok(tok[i], &x)) FAILX("form: bad token %s", tok[i]);
+        for (int a = 0, b = x.len - 1; a < b; a++, b--) { char q = x.w[a]; x.w[a] = x.w[b]; x.w[b] = q; }
+        push(&c->R, x);
+    }
+    return 1;
+}
+static void subst_side(const Side *s, const Ex S[NV], Side *o) {
+    *o = (Side){0}; o->bnd = s->bnd;
+    for (int i = 0; i < s->n; i++) {
+        It x = s->v[i]; Ex e = {{0}, x.e.k};
+        for (int v = 0; v < NV; v++) { for (int u = 0; u < NV; u++) e.c[u] += x.e.c[v] * S[v].c[u]; e.k += x.e.c[v] * S[v].k; }
+        x.e = e; push(o, x);
+    }
+    canon(o);
+}
+static void subst(const Cf *c, const Ex S[NV], Cf *o) { o->st = c->st; subst_side(&c->L, S, &o->L); subst_side(&c->R, S, &o->R); }
+static void ident(Ex S[NV]) { memset(S, 0, sizeof(Ex) * NV); for (int v = 0; v < NV; v++) S[v].c[v] = 1; }
+static int psubst(char **tok, int nt, Ex S[NV]) {   /* v:=expr ... */
+    ident(S);
+    for (int i = 0; i < nt; i++) {
+        int v = -1; for (int u = 0; u < NV; u++) if (tok[i][0] == VN[u]) v = u;
+        if (v < 0 || strncmp(tok[i] + 1, ":=", 2) || !pexpr(tok[i] + 3, &S[v])) FAILX("bad substitution %s", tok[i]);
+    }
+    return 1;
+}
+static int formeq(Cf *a, Cf *b) {
+    canon(&a->L); canon(&a->R); canon(&b->L); canon(&b->R);
+    if (a->st != b->st || a->L.bnd != b->L.bnd || a->R.bnd != b->R.bnd || a->L.n != b->L.n || a->R.n != b->R.n) return 0;
+    for (int i = 0; i < a->L.n; i++) if (!iteq(&a->L.v[i], &b->L.v[i])) return 0;
+    for (int i = 0; i < a->R.n; i++) if (!iteq(&a->R.v[i], &b->R.v[i])) return 0;
+    return 1;
+}
+static int sideeq(const Side *a, const Side *b) {
+    if (a->n != b->n) return 0;
+    for (int i = 0; i < a->n; i++) if (!iteq(&a->v[i], &b->v[i])) return 0;
+    return 1;
+}
+/* find a split  C = context + rest  with canon(rest) = P (P canonical); replace rest by Q.  The canonical form
+   may move a context cell into a block, so the split is searched in the side with constants expanded but
+   nothing rotated (and then in the canonical side). */
+static int apply_side(Side *cs, const Side *ps, const Side *qs) {
+    if (ps->bnd) {
+        if (!cs->bnd) return 0;
+        canon(cs); if (!sideeq(cs, ps)) return 0;
+        cs->n = 0; for (int i = 0; i < qs->n; i++) push(cs, qs->v[i]);
+        return 1;
+    }
+    for (int pass = 0; pass < 2; pass++) {
+        Side raw = {0}; raw.bnd = cs->bnd;
+        if (cs->bnd) for (int i = 0; i < ps->n + 64; i++) push(&raw, lit(0));   /* blank cells at a $ end */
+        for (int i = 0; i < cs->n; i++) push(&raw, cs->v[i]);
+        canon2(&raw, pass);
+        int lo = raw.n - ps->n - 64; if (lo < 0) lo = 0;
+        for (int j = raw.n; j >= lo; j--) {
+            Side rest = {0}; for (int i = j; i < raw.n; i++) push(&rest, raw.v[i]);
+            canon(&rest); int ok = sideeq(&rest, ps); sfree(&rest);
+            if (ok) {
+                raw.n = j; for (int i = 0; i < qs->n; i++) push(&raw, qs->v[i]);
+                sfree(cs); *cs = raw; return 1;
+            }
+        }
+        sfree(&raw);
+    }
+    return 0;
+}
+static int apply(Cf *c, const Rule *r, const Ex S[NV]) {
+    Cf P, Q; subst(&r->P, S, &P); subst(&r->Q, S, &Q);
+    if (c->st != P.st) FAILX("APPLY %s: state %c, rule needs %c", r->name, 'A' + c->st, 'A' + P.st);
+    if (getenv("RULE_DEBUG")) pform_("needs P", &P);
+    if (!apply_side(&c->L, &P.L, &Q.L)) FAILX("APPLY %s: left side does not match", r->name);
+    if (!apply_side(&c->R, &P.R, &Q.R)) FAILX("APPLY %s: right side does not match", r->name);
+    c->st = Q.st; return 1;
+}
+
+/* ---- the certificate ---- */
+static char **lines; static int nlines, cur;
+static int splitline(char *buf, char **tok) { int nt = 0; for (char *p = strtok(buf, " \t\r\n"); p && nt < 64; p = strtok(0, " \t\r\n")) tok[nt++] = p; return nt; }
+
+/* run proof lines until one of the stop words; returns 1 ok; *pos set if a positive step happened */
+static int proof(Cf *c, Rule *self, int selfok, int selfpos, int *pos, const char *stop1, const char *stop2, char **stopped) {
+    *pos = 0;
+    for (; cur < nlines; cur++) {
+        lineno = cur + 1; static char buf[4096]; strncpy(buf, lines[cur], sizeof buf - 1); char *tok[64]; int nt = splitline(buf, tok);
+        if (!nt) continue;
+        if (!strcmp(tok[0], stop1) || (stop2 && !strcmp(tok[0], stop2))) { *stopped = lines[cur]; cur++; return 1; }
+        pform_("before", c);
+        if (!strcmp(tok[0], "STEP")) {
+            if (nt != 2) FAILX("STEP k");
+            long k = atol(tok[1]); if (k < 0) FAILX("STEP k");
+            if (!step(c, k)) return 0;
+            if (k > 0) *pos = 1;
+        } else if (!strcmp(tok[0], "APPLY")) {
+            if (nt < 2) FAILX("APPLY rule");
+            Ex S[NV]; if (!psubst(tok + 2, nt - 2, S)) return 0;
+            const Rule *r = 0;
+            if (self && !strcmp(tok[1], self->name)) {
+                if (!selfok) FAILX("the rule may apply itself only in INDSTEP");
+                Ex id = {{0}, 0}; id.c[self->indv] = 1;
+                if (!exeq(S[self->indv], id)) FAILX("the induction hypothesis may only be used with %c:=%c", VN[self->indv], VN[self->indv]);
+                r = self; if (selfpos) *pos = 1;
+            } else {
+                for (int i = 0; i < nrules; i++) if (!strcmp(rules[i].name, tok[1])) r = &rules[i];
+                if (!r) FAILX("unknown rule %s", tok[1]);
+                if (r->pos) *pos = 1;
+            }
+            if (!apply(c, r, S)) return 0;
+        } else FAILX("unexpected line: %s", tok[0]);
+    }
+    FAILX("end of file inside a proof");
+}
+static int endform(Cf *c, const Cf *Q, const Ex S[NV], const char *what) {
+    Cf T; subst(Q, S, &T);
+    if (!formeq(c, &T)) FAILX("%s does not end at Q", what);
+    return 1;
+}
+
+int main(int argc, char **argv) {
+    if (argc < 2) { fprintf(stderr, "usage: rule_check CERTFILE\n"); return 2; }
+    FILE *F = fopen(argv[1], "r"); if (!F) { perror("open"); return 2; }
+    static char buf[1 << 16]; int cap = 64; lines = malloc(sizeof(char *) * cap);
+    while (fgets(buf, sizeof buf, F)) {
+        char *h = strchr(buf, '#'); if (h) *h = 0;
+        if (nlines == cap) { cap *= 2; lines = realloc(lines, sizeof(char *) * cap); }
+        lines[nlines++] = strdup(buf);
+    }
+    char spec[128] = ""; int cycled = 0;
+    for (cur = 0; cur < nlines;) {
+        lineno = cur + 1; strncpy(buf, lines[cur], sizeof buf - 1); char *tok[64]; int nt = splitline(buf, tok);
+        if (!nt) { cur++; continue; }
+        if (!strcmp(tok[0], "SPEC")) {
+            if (nt != 2 || strlen(tok[1]) != 41) { printf("FAIL line %d: SPEC\n", lineno); return 1; }
+            strcpy(spec, tok[1]);
+            for (int f = 0; f < 6; f++) for (int b = 0; b < 2; b++) {
+                const char *t = spec + 7 * f + 3 * b; HL[f][b] = t[0] == '-';
+                if (!HL[f][b]) { W[f][b] = t[0] - '0'; MV[f][b] = t[1] == 'R' ? 1 : -1; NX[f][b] = t[2] - 'A'; }
+            }
+            cur++; continue;
+        }
+        if (!spec[0]) { printf("FAIL line %d: SPEC must come first\n", lineno); return 1; }
+        if (cycled) { printf("FAIL line %d: nothing may follow CYCLE\n", lineno); return 1; }
+        if (!strcmp(tok[0], "RULE")) {
+            if (nrules == 512) { printf("FAIL line %d: too many rules\n", lineno); return 1; }
+            Rule *r = &rules[nrules]; memset(r, 0, sizeof *r);
+            if (nt < 3 || strlen(tok[1]) > 63) goto bad;
+            for (int i = 0; i < nrules; i++) if (!strcmp(rules[i].name, tok[1])) { snprintf(why, sizeof why, "duplicate rule %s", tok[1]); goto bad; }
+            strcpy(r->name, tok[1]);
+            if (!strcmp(tok[2], "DIRECT") && nt == 3) r->ind = 0;
+            else if (!strcmp(tok[2], "INDUCTION") && nt == 4 && strlen(tok[3]) == 1) {
+                r->ind = 1; r->indv = -1; for (int v = 0; v < NV; v++) if (tok[3][0] == VN[v]) r->indv = v;
+                if (r->indv < 0) { snprintf(why, sizeof why, "bad induction variable"); goto bad; }
+            } else { snprintf(why, sizeof why, "RULE name DIRECT | RULE name INDUCTION v"); goto bad; }
+            cur++;
+            char pb[1 << 16];
+            if (cur + 1 >= nlines || strncmp(lines[cur], "P ", 2) || strncmp(lines[cur + 1], "Q ", 2)) { lineno = cur + 1; snprintf(why, sizeof why, "P and Q lines expected"); goto bad; }
+            lineno = cur + 1; strncpy(pb, lines[cur] + 2, sizeof pb - 1); if (!pform(pb, &r->P)) goto bad;
+            lineno = cur + 2; strncpy(pb, lines[cur + 1] + 2, sizeof pb - 1); if (!pform(pb, &r->Q)) goto bad;
+            if (r->P.L.bnd != r->Q.L.bnd || r->P.R.bnd != r->Q.R.bnd) { snprintf(why, sizeof why, "P and Q must have the same $ ends"); goto bad; }
+            cur += 2;
+            char *stopped; Ex S[NV];
+            if (!r->ind) {
+                ident(S); Cf c; subst(&r->P, S, &c); int pos;
+                if (!proof(&c, 0, 0, 0, &pos, "END", 0, &stopped)) goto bad;
+                if (!endform(&c, &r->Q, S, "the proof")) goto bad;
+                r->pos = pos;
+            } else {
+                lineno = cur + 1;
+                int ntb = 0;
+                while (cur < nlines && !(ntb = splitline(strcpy(buf, lines[cur]), tok))) cur++;
+                lineno = cur + 1;
+                if (cur >= nlines || ntb != 1 || strcmp(tok[0], "BASE")) { snprintf(why, sizeof why, "BASE expected"); goto bad; }
+                cur++;
+                ident(S); S[r->indv] = (Ex){{0}, 0};
+                Cf c; subst(&r->P, S, &c); int pb0, ps0;
+                if (!proof(&c, r, 0, 0, &pb0, "INDSTEP", 0, &stopped)) goto bad;
+                if (!endform(&c, &r->Q, S, "BASE")) goto bad;
+                ident(S); S[r->indv].k = 1;
+                Cf d; subst(&r->P, S, &d);
+                if (!proof(&d, r, 1, pb0, &ps0, "END", 0, &stopped)) goto bad;
+                if (!endform(&d, &r->Q, S, "INDSTEP")) goto bad;
+                r->pos = pb0 && ps0;
+            }
+            nrules++;
+            continue;
+        }
+        if (!strcmp(tok[0], "CYCLE")) {
+            /* CYCLE rule START t AT v=int ... NEXT v:=expr ... */
+            if (nt < 4 || strcmp(tok[2], "START")) { snprintf(why, sizeof why, "CYCLE rule START t AT ... NEXT ..."); goto bad; }
+            const Rule *r = 0; for (int i = 0; i < nrules; i++) if (!strcmp(rules[i].name, tok[1])) r = &rules[i];
+            if (!r) { snprintf(why, sizeof why, "unknown rule %s", tok[1]); goto bad; }
+            if (!r->pos) { snprintf(why, sizeof why, "rule %s is not positive (it may make 0 steps)", r->name); goto bad; }
+            long long t = atoll(tok[3]); if (t < 0) goto bad;
+            int ia = -1, in = -1; for (int i = 4; i < nt; i++) { if (!strcmp(tok[i], "AT")) ia = i; if (!strcmp(tok[i], "NEXT")) in = i; }
+            if (ia < 0 || in < ia) { snprintf(why, sizeof why, "CYCLE needs AT then NEXT"); goto bad; }
+            Ex A[NV]; memset(A, 0, sizeof A);
+            for (int i = ia + 1; i < in; i++) {
+                int v = -1; for (int u = 0; u < NV; u++) if (tok[i][0] == VN[u]) v = u;
+                if (v < 0 || tok[i][1] != '=' || tok[i][2] < '0' || tok[i][2] > '9') { snprintf(why, sizeof why, "bad AT %s", tok[i]); goto bad; }
+                A[v].k = atol(tok[i] + 2);
+            }
+            Ex N[NV]; if (!psubst(tok + in + 1, nt - in - 1, N)) goto bad;
+            { Cf q = r->Q, pn; Ex id[NV]; ident(id); Cf qq; subst(&q, id, &qq); subst(&r->P, N, &pn);
+              if (!formeq(&qq, &pn)) { snprintf(why, sizeof why, "Q of %s is not P[NEXT]", r->name); goto bad; } }
+            /* run the machine from the blank tape */
+            long S = 1L << 24; unsigned char *tp = calloc(2 * S, 1); long p = S, lo = S, hi = S; int st = 0;
+            for (long long i = 0; i < t; i++) {
+                int b = tp[p];
+                if (HL[st][b]) { snprintf(why, sizeof why, "the machine halts at step %lld before START", i); goto bad; }
+                tp[p] = W[st][b]; p += MV[st][b]; st = NX[st][b];
+                if (p < lo) lo = p;
+                if (p > hi) hi = p;
+                if (p < 1 || p > 2 * S - 2) { snprintf(why, sizeof why, "tape too small"); goto bad; }
+            }
+            Cf c; memset(&c, 0, sizeof c); c.st = st; c.L.bnd = c.R.bnd = 1;
+            for (long u = lo; u < p; u++) push(&c.L, lit(tp[u]));
+            for (long u = hi; u >= p; u--) push(&c.R, lit(tp[u]));
+            free(tp);
+            if (!apply(&c, r, A)) { snprintf(why + strlen(why), sizeof why - strlen(why), " (configuration after START)"); goto bad; }
+            cycled = 1; cur++; continue;
+        }
+        snprintf(why, sizeof why, "unexpected line"); goto bad;
+    }
+    if (cycled) printf("PASS %s (non-halting)\n", spec); else printf("RULES OK %s %d\n", spec, nrules);
+    return 0;
+bad:
+    printf("FAIL line %d: %s\n", lineno, why);
+    return 1;
+}

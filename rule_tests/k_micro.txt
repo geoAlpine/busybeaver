@@ -1,0 +1,30 @@
+# K = 1RB0LD_1LC0RA_1RA1LB_1LA1LE_1RF0LC_---0RE : one micro step of the left-end epoch, as rules.
+# Only rules are checked here (RULES OK); K itself is not decided (see K_REDUCTION_2026-12-18.md).
+SPEC 1RB0LD_1LC0RA_1RA1LB_1LA1LE_1RF0LC_---0RE
+# A runs right over (01)^n, turning it into (10)^n
+RULE sweepR INDUCTION n
+P A | 01^n
+Q A 10^n |
+BASE
+INDSTEP
+STEP 2
+APPLY sweepR
+END
+# D runs left over (01)^n, turning it into (01)^n on its right
+RULE sweepL INDUCTION n
+P D 01^n | 0
+Q D | 0 01^n
+BASE
+INDSTEP
+STEP 2
+APPLY sweepL
+END
+# one micro step: X(n, m+3) -> X(n+1, m+1) with the left cell 0 -> 1
+RULE micro DIRECT
+P D 0 | 0 0 10^n 1^m+3
+Q D 1 | 0 0 10^n+1 1^m+1
+STEP 3
+APPLY sweepR n:=n+1
+STEP 1
+APPLY sweepL n:=n+1
+END
