@@ -1,0 +1,84 @@
+# agP_rules.rule (agent P, 2026-12-19): the lap (home -> home) of candidate 1, proved for all parameters.
+# Home: state A reads the home cell (a 0); to the left  ... (x 1)^N z 1011  (X: pairs x1, lowest next to z),
+# to the right  (y 0 0)^...  (Y: 3-cell digits, lowest next to the head).
+# CYC0 (z = 0) / CYC1 (z = 1): X ends in a 0 digit followed by n 1-digits, Y ends in a 0 digit followed by
+# m 1-digits:  X -> X+1, Y -> Y+1 in 30 + 8n + 6m steps.  The higher digits of X and Y are window context
+# (never read).
+SPEC 1RB0RF_1LC1RE_0LD0LC_1RD0RB_1RA0RB_1RC---
+# SWA: A runs right over the 1-digits of Y:  A0 1RB, B1 1RE, E0 1RA   (A | 0 1 0  ->  1 1 1 A |)
+RULE SWA INDUCTION n
+P A | 0 100^n
+Q A 111^n | 0
+BASE
+INDSTEP
+STEP 3
+APPLY SWA
+END
+# CL: C clears 1s leftward (C1 0LC) and stops on a 0
+RULE CL INDUCTION n
+P C 0 1^n | 1
+Q C | 0 0^n+1
+BASE
+STEP 1
+INDSTEP
+STEP 1
+APPLY CL
+END
+# DS: D on a 1 with a 0 to its right moves the 1 one cell right (D1 0RB, B0 1LC, C0 0LD), going left over 1^n
+RULE DS INDUCTION n
+P D 0 1^n | 1 0
+Q D | 0 0 1^n+1
+BASE
+STEP 3
+INDSTEP
+STEP 3
+APPLY DS
+END
+# BE: B/E sweep right over pairs 11 -> 10   (B1 1RE, E1 0RB)
+RULE BE INDUCTION n
+P B | 11^n
+Q B 10^n |
+BASE
+INDSTEP
+STEP 2
+APPLY BE
+END
+# CYC0: the lap in the frame z = 0
+RULE CYC0 DIRECT
+P A 01 11^n 0 1011 | 0 100^m 0
+Q A 11 01^n 0 1011 | 0 000^m 1
+APPLY SWA n:=m
+STEP 2
+APPLY CL n:=3m+2
+STEP 4
+STEP 5
+APPLY DS n:=2n+2
+STEP 3
+APPLY BE n:=n+1
+STEP 2
+END
+# CYC1: the lap in the frame z = 1, n >= 1 (written n+1); CYC1Z: n = 0
+RULE CYC1 DIRECT
+P A 01 11^n+1 1 1011 | 0 100^m 0
+Q A 11 01^n+1 1 1011 | 0 000^m 1
+APPLY SWA n:=m
+STEP 2
+APPLY CL n:=3m+2
+STEP 4
+APPLY DS n:=2n+3
+STEP 3
+APPLY BE n:=n+2
+STEP 10
+END
+RULE CYC1Z DIRECT
+P A 01 1 1011 | 0 100^m 0
+Q A 11 1 1011 | 0 000^m 1
+APPLY SWA n:=m
+STEP 2
+APPLY CL n:=3m+2
+STEP 4
+STEP 6
+STEP 3
+STEP 2
+STEP 10
+END
