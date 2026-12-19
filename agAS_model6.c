@@ -239,7 +239,7 @@ static int model(long a0, long r0, long *k, long m) {
             norule("LN LT0"); c = NONE; goto rightpass; }
         if (depth > 0 && FT[depth - 1] == 2 && c == NONE) {   /* agAR LN end: the inner list bounces off the outer counter K (K plays the bouncer's t1):
                                        T = C(t1) C(t2) rest -> counter K + 4 t1 + LNE0, list C(t2+1) rest (C(t2+1) is restored as it is) */
-            norule("LN end (bounce off the outer counter)"); mev("LNEND", c); lastodd = "LNEND"; lastdepth = depth - 1; lnhit = 1;
+            norule("LN end (bounce off the outer counter)"); mev("LNEND", c); if (depth == 1 && nt >= 2 && T[1].ty == 0) evk(T[1].v == 0 ? "LNEND depth0 t2=0 (k1 = 1)" : "LNEND depth0 t2>0"); lastodd = "LNEND"; lastdepth = depth - 1; lnhit = 1;
             if (getenv("DBG")) { fprintf(stderr, "DBGLN K=%ld T:", FC[depth-1]); for (long u = 0; u < nt && u < 5; u++) fprintf(stderr, " %c%ld", "CHEe"[T[u].ty], T[u].v); fprintf(stderr, "\n"); }
             if (!(nt >= 3 && T[0].ty == 0 && T[0].v >= 0 && T[1].ty == 0 && T[1].v >= 0)) { unk = "LN end: inner list not C C"; return 0; }
             if (T[1].v % 2) { unk = "LN end: t2 odd"; return 0; }
