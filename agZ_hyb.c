@@ -64,7 +64,7 @@ static int popcell(Stk *s) {   /* the cell nearest the head; blank if empty */
 #define ISSMALL(r) ((u64)(r).len * (r).n <= SMALLC)
 /* recompress: fold stretches of single cells (len 1, n 1) into periodic runs; identity of strings */
 static void recompress(Stk *s) {
-  long n = s->n; Run *v = s->v; Run *out = malloc((n + 1) * sizeof(Run)); long m = 0;
+  long n = s->n; Run *v = s->v; Run *out = malloc(((n + 1) * (SMALLC + 1) + 64) * sizeof(Run));   /* pass 1 may expand a small entry into up to SMALLC single cells */ long m = 0;
   long start = s->low - 140; if (start < 0) start = 0; if (start > n) start = n;
   memcpy(out, v, start * sizeof(Run)); m = start;
   long i = start;

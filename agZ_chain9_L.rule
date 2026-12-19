@@ -1,0 +1,893 @@
+# agZ_hyb chain rules, left-moving, written for the mirror image machine
+SPEC 1LB0LE_1RC0RB_1LD0RB_1LF0RA_1LC---_0LA0RD
+# chain 1: period 6 (word period 6), context 0, lookahead 1, 6 steps per iteration
+RULE Z1 INDUCTION n
+P C | 1 011101^n
+Q C 010001^n | 1
+BASE
+INDSTEP
+STEP 6
+APPLY Z1
+END
+# chain 2: period 2 (word period 2), context 0, lookahead 1, 2 steps per iteration
+RULE Z2 INDUCTION n
+P B | 0 10^n
+Q B 10^n | 0
+BASE
+INDSTEP
+STEP 2
+APPLY Z2
+END
+# chain 7: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z7 INDUCTION n
+P C | 1 1101110101^n
+Q C 0001000101^n | 1
+BASE
+INDSTEP
+STEP 10
+APPLY Z7
+END
+# chain 9: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z9 INDUCTION n
+P B | 0 1110101110^n
+Q B 1000101000^n | 0
+BASE
+INDSTEP
+STEP 10
+APPLY Z9
+END
+# chain 10: period 2 (word period 2), context 0, lookahead 1, 2 steps per iteration
+RULE Z10 INDUCTION n
+P C | 1 01^n
+Q C 01^n | 1
+BASE
+INDSTEP
+STEP 2
+APPLY Z10
+END
+# chain 14: period 4 (word period 4), context 0, lookahead 1, 4 steps per iteration
+RULE Z14 INDUCTION n
+P C | 1 1101^n
+Q C 0001^n | 1
+BASE
+INDSTEP
+STEP 4
+APPLY Z14
+END
+# chain 15: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z15 INDUCTION n
+P B | 0 1110111010^n
+Q B 1000100010^n | 0
+BASE
+INDSTEP
+STEP 10
+APPLY Z15
+END
+# chain 16: period 6 (word period 6), context 0, lookahead 1, 6 steps per iteration
+RULE Z16 INDUCTION n
+P B | 0 101110^n
+Q B 101000^n | 0
+BASE
+INDSTEP
+STEP 6
+APPLY Z16
+END
+# chain 17: period 4 (word period 4), context 0, lookahead 1, 4 steps per iteration
+RULE Z17 INDUCTION n
+P B | 1 1011^n
+Q B 0010^n | 1
+BASE
+INDSTEP
+STEP 4
+APPLY Z17
+END
+# chain 22: period 6 (word period 6), context 0, lookahead 1, 6 steps per iteration
+RULE Z22 INDUCTION n
+P C | 1 110101^n
+Q C 000101^n | 1
+BASE
+INDSTEP
+STEP 6
+APPLY Z22
+END
+# chain 26: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z26 INDUCTION n
+P B | 0 1110101010^n
+Q B 1000101010^n | 0
+BASE
+INDSTEP
+STEP 10
+APPLY Z26
+END
+# chain 27: period 4 (word period 4), context 0, lookahead 1, 4 steps per iteration
+RULE Z27 INDUCTION n
+P B | 0 1110^n
+Q B 1000^n | 0
+BASE
+INDSTEP
+STEP 4
+APPLY Z27
+END
+# chain 30: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z30 INDUCTION n
+P C | 1 1101010101^n
+Q C 0001010101^n | 1
+BASE
+INDSTEP
+STEP 10
+APPLY Z30
+END
+# chain 33: period 4 (word period 4), context 0, lookahead 1, 4 steps per iteration
+RULE Z33 INDUCTION n
+P B | 1 0111^n
+Q B 0100^n | 1
+BASE
+INDSTEP
+STEP 4
+APPLY Z33
+END
+# chain 34: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z34 INDUCTION n
+P C | 1 0101011101^n
+Q C 0101010001^n | 1
+BASE
+INDSTEP
+STEP 10
+APPLY Z34
+END
+# chain 36: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z36 INDUCTION n
+P C | 1 1101011101^n
+Q C 0001010001^n | 1
+BASE
+INDSTEP
+STEP 10
+APPLY Z36
+END
+# chain 42: period 20 (word period 20), context 0, lookahead 1, 20 steps per iteration
+RULE Z42 INDUCTION n
+P C | 1 11010111010101010101^n
+Q C 00010100010101010101^n | 1
+BASE
+INDSTEP
+STEP 20
+APPLY Z42
+END
+# chain 44: period 20 (word period 20), context 0, lookahead 1, 20 steps per iteration
+RULE Z44 INDUCTION n
+P C | 1 11010101010101010101^n
+Q C 00010101010101010101^n | 1
+BASE
+INDSTEP
+STEP 20
+APPLY Z44
+END
+# chain 46: period 20 (word period 20), context 0, lookahead 1, 20 steps per iteration
+RULE Z46 INDUCTION n
+P B | 1 10101010101010101011^n
+Q B 00101010101010101010^n | 1
+BASE
+INDSTEP
+STEP 20
+APPLY Z46
+END
+# chain 49: period 20 (word period 20), context 0, lookahead 1, 20 steps per iteration
+RULE Z49 INDUCTION n
+P B | 0 11101010101010101010^n
+Q B 10001010101010101010^n | 0
+BASE
+INDSTEP
+STEP 20
+APPLY Z49
+END
+# chain 52: period 6 (word period 6), context 0, lookahead 1, 6 steps per iteration
+RULE Z52 INDUCTION n
+P B | 0 111010^n
+Q B 100010^n | 0
+BASE
+INDSTEP
+STEP 6
+APPLY Z52
+END
+# chain 55: period 6 (word period 6), context 0, lookahead 1, 6 steps per iteration
+RULE Z55 INDUCTION n
+P B | 1 010111^n
+Q B 010100^n | 1
+BASE
+INDSTEP
+STEP 6
+APPLY Z55
+END
+# chain 57: period 8 (word period 8), context 0, lookahead 1, 8 steps per iteration
+RULE Z57 INDUCTION n
+P B | 1 01010111^n
+Q B 01010100^n | 1
+BASE
+INDSTEP
+STEP 8
+APPLY Z57
+END
+# chain 58: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z58 INDUCTION n
+P B | 1 0101110111^n
+Q B 0101000100^n | 1
+BASE
+INDSTEP
+STEP 10
+APPLY Z58
+END
+# chain 59: period 8 (word period 8), context 0, lookahead 1, 8 steps per iteration
+RULE Z59 INDUCTION n
+P B | 0 11101010^n
+Q B 10001010^n | 0
+BASE
+INDSTEP
+STEP 8
+APPLY Z59
+END
+# chain 62: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z62 INDUCTION n
+P C | 1 0111011101^n
+Q C 0100010001^n | 1
+BASE
+INDSTEP
+STEP 10
+APPLY Z62
+END
+# chain 65: period 12 (word period 12), context 0, lookahead 1, 12 steps per iteration
+RULE Z65 INDUCTION n
+P C | 1 010101011101^n
+Q C 010101010001^n | 1
+BASE
+INDSTEP
+STEP 12
+APPLY Z65
+END
+# chain 69: period 20 (word period 20), context 0, lookahead 1, 20 steps per iteration
+RULE Z69 INDUCTION n
+P B | 0 11101011101010101010^n
+Q B 10001010001010101010^n | 0
+BASE
+INDSTEP
+STEP 20
+APPLY Z69
+END
+# chain 72: period 6 (word period 6), context 0, lookahead 1, 6 steps per iteration
+RULE Z72 INDUCTION n
+P B | 1 101011^n
+Q B 001010^n | 1
+BASE
+INDSTEP
+STEP 6
+APPLY Z72
+END
+# chain 75: period 12 (word period 12), context 0, lookahead 1, 12 steps per iteration
+RULE Z75 INDUCTION n
+P B | 0 101011101010^n
+Q B 101010001010^n | 0
+BASE
+INDSTEP
+STEP 12
+APPLY Z75
+END
+# chain 78: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z78 INDUCTION n
+P B | 0 1011101010^n
+Q B 1010001010^n | 0
+BASE
+INDSTEP
+STEP 10
+APPLY Z78
+END
+# chain 81: period 8 (word period 8), context 0, lookahead 1, 8 steps per iteration
+RULE Z81 INDUCTION n
+P C | 1 01110101^n
+Q C 01000101^n | 1
+BASE
+INDSTEP
+STEP 8
+APPLY Z81
+END
+# chain 83: period 12 (word period 12), context 0, lookahead 1, 12 steps per iteration
+RULE Z83 INDUCTION n
+P C | 1 011101110101^n
+Q C 010001000101^n | 1
+BASE
+INDSTEP
+STEP 12
+APPLY Z83
+END
+# chain 85: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z85 INDUCTION n
+P B | 0 10111011101110^n
+Q B 10100010001000^n | 0
+BASE
+INDSTEP
+STEP 14
+APPLY Z85
+END
+# chain 87: period 12 (word period 12), context 0, lookahead 1, 12 steps per iteration
+RULE Z87 INDUCTION n
+P B | 1 010101110111^n
+Q B 010101000100^n | 1
+BASE
+INDSTEP
+STEP 12
+APPLY Z87
+END
+# chain 89: period 12 (word period 12), context 0, lookahead 1, 12 steps per iteration
+RULE Z89 INDUCTION n
+P B | 0 111011101010^n
+Q B 100010001010^n | 0
+BASE
+INDSTEP
+STEP 12
+APPLY Z89
+END
+# chain 90: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z90 INDUCTION n
+P B | 1 0101010111^n
+Q B 0101010100^n | 1
+BASE
+INDSTEP
+STEP 10
+APPLY Z90
+END
+# chain 92: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z92 INDUCTION n
+P B | 0 11101011101010^n
+Q B 10001010001010^n | 0
+BASE
+INDSTEP
+STEP 14
+APPLY Z92
+END
+# chain 94: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z94 INDUCTION n
+P B | 1 01010111010111^n
+Q B 01010100010100^n | 1
+BASE
+INDSTEP
+STEP 14
+APPLY Z94
+END
+# chain 95: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z95 INDUCTION n
+P B | 0 1010111010^n
+Q B 1010100010^n | 0
+BASE
+INDSTEP
+STEP 10
+APPLY Z95
+END
+# chain 96: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z96 INDUCTION n
+P B | 0 10111010101010^n
+Q B 10100010101010^n | 0
+BASE
+INDSTEP
+STEP 14
+APPLY Z96
+END
+# chain 97: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z97 INDUCTION n
+P B | 1 01011101010111^n
+Q B 01010001010100^n | 1
+BASE
+INDSTEP
+STEP 14
+APPLY Z97
+END
+# chain 98: period 8 (word period 8), context 0, lookahead 1, 8 steps per iteration
+RULE Z98 INDUCTION n
+P C | 1 01011101^n
+Q C 01010001^n | 1
+BASE
+INDSTEP
+STEP 8
+APPLY Z98
+END
+# chain 101: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z101 INDUCTION n
+P C | 1 01010111010101^n
+Q C 01010100010101^n | 1
+BASE
+INDSTEP
+STEP 14
+APPLY Z101
+END
+# chain 102: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z102 INDUCTION n
+P C | 1 0111010101^n
+Q C 0100010101^n | 1
+BASE
+INDSTEP
+STEP 10
+APPLY Z102
+END
+# chain 103: period 12 (word period 12), context 0, lookahead 1, 12 steps per iteration
+RULE Z103 INDUCTION n
+P B | 1 101010111011^n
+Q B 001010100010^n | 1
+BASE
+INDSTEP
+STEP 12
+APPLY Z103
+END
+# chain 104: period 12 (word period 12), context 0, lookahead 1, 12 steps per iteration
+RULE Z104 INDUCTION n
+P B | 0 101110101010^n
+Q B 101000101010^n | 0
+BASE
+INDSTEP
+STEP 12
+APPLY Z104
+END
+# chain 105: period 8 (word period 8), context 0, lookahead 1, 8 steps per iteration
+RULE Z105 INDUCTION n
+P B | 0 10111010^n
+Q B 10100010^n | 0
+BASE
+INDSTEP
+STEP 8
+APPLY Z105
+END
+# chain 107: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z107 INDUCTION n
+P B | 1 0111010111^n
+Q B 0100010100^n | 1
+BASE
+INDSTEP
+STEP 10
+APPLY Z107
+END
+# chain 108: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z108 INDUCTION n
+P B | 0 1011101110^n
+Q B 1010001000^n | 0
+BASE
+INDSTEP
+STEP 10
+APPLY Z108
+END
+# chain 109: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z109 INDUCTION n
+P B | 1 01011101110111^n
+Q B 01010001000100^n | 1
+BASE
+INDSTEP
+STEP 14
+APPLY Z109
+END
+# chain 112: period 18 (word period 18), context 0, lookahead 1, 18 steps per iteration
+RULE Z112 INDUCTION n
+P C | 1 010111010101010101^n
+Q C 010100010101010101^n | 1
+BASE
+INDSTEP
+STEP 18
+APPLY Z112
+END
+# chain 114: period 20 (word period 20), context 0, lookahead 1, 20 steps per iteration
+RULE Z114 INDUCTION n
+P B | 1 01011101010101010111^n
+Q B 01010001010101010100^n | 1
+BASE
+INDSTEP
+STEP 20
+APPLY Z114
+END
+# chain 115: period 20 (word period 20), context 0, lookahead 1, 20 steps per iteration
+RULE Z115 INDUCTION n
+P C | 1 11010101010101110101^n
+Q C 00010101010101000101^n | 1
+BASE
+INDSTEP
+STEP 20
+APPLY Z115
+END
+# chain 121: period 20 (word period 20), context 0, lookahead 1, 20 steps per iteration
+RULE Z121 INDUCTION n
+P B | 0 11101010101010111010^n
+Q B 10001010101010100010^n | 0
+BASE
+INDSTEP
+STEP 20
+APPLY Z121
+END
+# chain 123: period 20 (word period 20), context 0, lookahead 1, 20 steps per iteration
+RULE Z123 INDUCTION n
+P C | 1 01010101110101010101^n
+Q C 01010101000101010101^n | 1
+BASE
+INDSTEP
+STEP 20
+APPLY Z123
+END
+# chain 126: period 8 (word period 8), context 0, lookahead 1, 8 steps per iteration
+RULE Z126 INDUCTION n
+P B | 0 10101110^n
+Q B 10101000^n | 0
+BASE
+INDSTEP
+STEP 8
+APPLY Z126
+END
+# chain 129: period 12 (word period 12), context 0, lookahead 1, 12 steps per iteration
+RULE Z129 INDUCTION n
+P C | 1 110111010101^n
+Q C 000100010101^n | 1
+BASE
+INDSTEP
+STEP 12
+APPLY Z129
+END
+# chain 130: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z130 INDUCTION n
+P B | 1 1010101011^n
+Q B 0010101010^n | 1
+BASE
+INDSTEP
+STEP 10
+APPLY Z130
+END
+# chain 131: period 12 (word period 12), context 0, lookahead 1, 12 steps per iteration
+RULE Z131 INDUCTION n
+P B | 0 111010101110^n
+Q B 100010101000^n | 0
+BASE
+INDSTEP
+STEP 12
+APPLY Z131
+END
+# chain 133: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z133 INDUCTION n
+P B | 0 11101010101110^n
+Q B 10001010101000^n | 0
+BASE
+INDSTEP
+STEP 14
+APPLY Z133
+END
+# chain 135: period 12 (word period 12), context 0, lookahead 1, 12 steps per iteration
+RULE Z135 INDUCTION n
+P B | 0 101010111010^n
+Q B 101010100010^n | 0
+BASE
+INDSTEP
+STEP 12
+APPLY Z135
+END
+# chain 136: period 12 (word period 12), context 0, lookahead 1, 12 steps per iteration
+RULE Z136 INDUCTION n
+P C | 1 011101010101^n
+Q C 010001010101^n | 1
+BASE
+INDSTEP
+STEP 12
+APPLY Z136
+END
+# chain 137: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z137 INDUCTION n
+P B | 1 10111011101011^n
+Q B 00100010001010^n | 1
+BASE
+INDSTEP
+STEP 14
+APPLY Z137
+END
+# chain 139: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z139 INDUCTION n
+P C | 1 01110111011101^n
+Q C 01000100010001^n | 1
+BASE
+INDSTEP
+STEP 14
+APPLY Z139
+END
+# chain 140: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z140 INDUCTION n
+P B | 1 01010101010111^n
+Q B 01010101010100^n | 1
+BASE
+INDSTEP
+STEP 14
+APPLY Z140
+END
+# chain 141: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z141 INDUCTION n
+P B | 1 1010111011^n
+Q B 0010100010^n | 1
+BASE
+INDSTEP
+STEP 10
+APPLY Z141
+END
+# chain 142: period 12 (word period 12), context 0, lookahead 1, 12 steps per iteration
+RULE Z142 INDUCTION n
+P B | 0 101011101110^n
+Q B 101010001000^n | 0
+BASE
+INDSTEP
+STEP 12
+APPLY Z142
+END
+# chain 144: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z144 INDUCTION n
+P C | 1 0101110101^n
+Q C 0101000101^n | 1
+BASE
+INDSTEP
+STEP 10
+APPLY Z144
+END
+# chain 145: period 12 (word period 12), context 0, lookahead 1, 12 steps per iteration
+RULE Z145 INDUCTION n
+P B | 1 011101010111^n
+Q B 010001010100^n | 1
+BASE
+INDSTEP
+STEP 12
+APPLY Z145
+END
+# chain 146: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z146 INDUCTION n
+P C | 1 01010101110101^n
+Q C 01010101000101^n | 1
+BASE
+INDSTEP
+STEP 14
+APPLY Z146
+END
+# chain 148: period 20 (word period 20), context 0, lookahead 1, 20 steps per iteration
+RULE Z148 INDUCTION n
+P B | 0 10101110111010101110^n
+Q B 10101000100010101000^n | 0
+BASE
+INDSTEP
+STEP 20
+APPLY Z148
+END
+# chain 149: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z149 INDUCTION n
+P B | 1 1011101011^n
+Q B 0010001010^n | 1
+BASE
+INDSTEP
+STEP 10
+APPLY Z149
+END
+# chain 151: period 16 (word period 16), context 0, lookahead 1, 16 steps per iteration
+RULE Z151 INDUCTION n
+P C | 1 0101011101110101^n
+Q C 0101010001000101^n | 1
+BASE
+INDSTEP
+STEP 16
+APPLY Z151
+END
+# chain 153: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z153 INDUCTION n
+P B | 1 10101010111011^n
+Q B 00101010100010^n | 1
+BASE
+INDSTEP
+STEP 14
+APPLY Z153
+END
+# chain 154: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z154 INDUCTION n
+P C | 1 01110101110101^n
+Q C 01000101000101^n | 1
+BASE
+INDSTEP
+STEP 14
+APPLY Z154
+END
+# chain 156: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z156 INDUCTION n
+P B | 0 11101010111010^n
+Q B 10001010100010^n | 0
+BASE
+INDSTEP
+STEP 14
+APPLY Z156
+END
+# chain 158: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z158 INDUCTION n
+P B | 0 10111010101110^n
+Q B 10100010101000^n | 0
+BASE
+INDSTEP
+STEP 14
+APPLY Z158
+END
+# chain 161: period 18 (word period 18), context 0, lookahead 1, 18 steps per iteration
+RULE Z161 INDUCTION n
+P B | 1 101110111011101011^n
+Q B 001000100010001010^n | 1
+BASE
+INDSTEP
+STEP 18
+APPLY Z161
+END
+# chain 164: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z164 INDUCTION n
+P B | 0 10101011101010^n
+Q B 10101010001010^n | 0
+BASE
+INDSTEP
+STEP 14
+APPLY Z164
+END
+# chain 165: period 22 (word period 22), context 0, lookahead 1, 22 steps per iteration
+RULE Z165 INDUCTION n
+P C | 1 0111010101110111010101^n
+Q C 0100010101000100010101^n | 1
+BASE
+INDSTEP
+STEP 22
+APPLY Z165
+END
+# chain 166: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z166 INDUCTION n
+P C | 1 01011101010101^n
+Q C 01010001010101^n | 1
+BASE
+INDSTEP
+STEP 14
+APPLY Z166
+END
+# chain 167: period 8 (word period 8), context 0, lookahead 1, 8 steps per iteration
+RULE Z167 INDUCTION n
+P B | 1 10101011^n
+Q B 00101010^n | 1
+BASE
+INDSTEP
+STEP 8
+APPLY Z167
+END
+# chain 173: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z173 INDUCTION n
+P B | 1 10101110101011^n
+Q B 00101000101010^n | 1
+BASE
+INDSTEP
+STEP 14
+APPLY Z173
+END
+# chain 175: period 10 (word period 10), context 0, lookahead 1, 10 steps per iteration
+RULE Z175 INDUCTION n
+P B | 0 1010101110^n
+Q B 1010101000^n | 0
+BASE
+INDSTEP
+STEP 10
+APPLY Z175
+END
+# chain 177: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z177 INDUCTION n
+P B | 0 10101110101010^n
+Q B 10101000101010^n | 0
+BASE
+INDSTEP
+STEP 14
+APPLY Z177
+END
+# chain 180: period 20 (word period 20), context 0, lookahead 1, 20 steps per iteration
+RULE Z180 INDUCTION n
+P B | 1 10101110101010101011^n
+Q B 00101000101010101010^n | 1
+BASE
+INDSTEP
+STEP 20
+APPLY Z180
+END
+# chain 181: period 8 (word period 8), context 0, lookahead 1, 8 steps per iteration
+RULE Z181 INDUCTION n
+P C | 1 11010101^n
+Q C 00010101^n | 1
+BASE
+INDSTEP
+STEP 8
+APPLY Z181
+END
+# chain 186: period 16 (word period 16), context 0, lookahead 1, 16 steps per iteration
+RULE Z186 INDUCTION n
+P B | 0 1011101110101110^n
+Q B 1010001000101000^n | 0
+BASE
+INDSTEP
+STEP 16
+APPLY Z186
+END
+# chain 188: period 20 (word period 20), context 0, lookahead 1, 20 steps per iteration
+RULE Z188 INDUCTION n
+P C | 1 01110111010101010101^n
+Q C 01000100010101010101^n | 1
+BASE
+INDSTEP
+STEP 20
+APPLY Z188
+END
+# chain 189: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z189 INDUCTION n
+P C | 1 01110111010101^n
+Q C 01000100010101^n | 1
+BASE
+INDSTEP
+STEP 14
+APPLY Z189
+END
+# chain 197: period 22 (word period 22), context 0, lookahead 1, 22 steps per iteration
+RULE Z197 INDUCTION n
+P C | 1 0101011101010111011101^n
+Q C 0101010001010100010001^n | 1
+BASE
+INDSTEP
+STEP 22
+APPLY Z197
+END
+# chain 198: period 18 (word period 18), context 0, lookahead 1, 18 steps per iteration
+RULE Z198 INDUCTION n
+P C | 1 011101110111010101^n
+Q C 010001000100010101^n | 1
+BASE
+INDSTEP
+STEP 18
+APPLY Z198
+END
+# chain 201: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z201 INDUCTION n
+P C | 1 01010101011101^n
+Q C 01010101010001^n | 1
+BASE
+INDSTEP
+STEP 14
+APPLY Z201
+END
+# chain 204: period 12 (word period 12), context 0, lookahead 1, 12 steps per iteration
+RULE Z204 INDUCTION n
+P B | 1 101110101011^n
+Q B 001000101010^n | 1
+BASE
+INDSTEP
+STEP 12
+APPLY Z204
+END
+# chain 206: period 16 (word period 16), context 0, lookahead 1, 16 steps per iteration
+RULE Z206 INDUCTION n
+P C | 1 0111011101110101^n
+Q C 0100010001000101^n | 1
+BASE
+INDSTEP
+STEP 16
+APPLY Z206
+END
+# chain 208: period 12 (word period 12), context 0, lookahead 1, 12 steps per iteration
+RULE Z208 INDUCTION n
+P B | 1 010101010111^n
+Q B 010101010100^n | 1
+BASE
+INDSTEP
+STEP 12
+APPLY Z208
+END
+# chain 209: period 16 (word period 16), context 0, lookahead 1, 16 steps per iteration
+RULE Z209 INDUCTION n
+P B | 0 1010111010101010^n
+Q B 1010100010101010^n | 0
+BASE
+INDSTEP
+STEP 16
+APPLY Z209
+END
+# chain 210: period 14 (word period 14), context 0, lookahead 1, 14 steps per iteration
+RULE Z210 INDUCTION n
+P B | 0 10111010111010^n
+Q B 10100010100010^n | 0
+BASE
+INDSTEP
+STEP 14
+APPLY Z210
+END
