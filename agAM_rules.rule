@@ -1264,3 +1264,26 @@ STEP 3
 APPLY WLB100e n:=n+1
 STEP 1
 END
+# raw clusters left on rand 20000 with the rules above (agAM_seg2rule.py, concrete windows)
+RULE CLR0 DIRECT
+P A 0 0 | 1
+Q B  | 0 1 0
+STEP 2
+END
+RULE CLR1 DIRECT
+P D 1 | 1 1 0 0
+Q A  | 1 1 1 0 1
+STEP 3
+APPLY WLB0010 n:=1
+STEP 1
+END
+RULE CLR2 DIRECT
+P D  | 1 1 1
+Q A 0 0 | 1
+STEP 2
+END
+RULE CLR3 DIRECT
+P B 1 | 0
+Q A  | 1 1
+STEP 1
+END
