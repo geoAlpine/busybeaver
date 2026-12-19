@@ -1232,3 +1232,35 @@ APPLY CL1
 APPLY RP n:=n+1
 APPLY HE
 END
+# T2O: T2(v, odd x) -> Q1(v,x) | E1(1) at once (no left end; the window starts at the separator of v)
+RULE T2O DIRECT
+P D 0001 001^2n 001 0 | $
+Q D 1 001^2n 001 | 011 01 $
+APPLY R0L n:=2n
+APPLY SWO p:=n
+END
+# SWOE: SWO at the right end (E1 of odd length); written as its own induction because rule_check's canonical form rotates (011)^(2n+1) 0 1 $ and SWO's P is no longer found
+RULE SWOE INDUCTION n
+P A | 011 011011^n 0 1 $
+Q D 1 001 001001^n | 1 $
+BASE
+STEP 4
+INDSTEP
+STEP 6
+APPLY SWOE
+END
+# NESTE: right pass meets E1(odd) at the end: JN0 inner tape, counter x-1 (2 steps after SWOE)
+RULE NESTE DIRECT
+P A 1000 | 011 011011^n 0 1 $
+Q D 1000 1 001001^n 001 01 | $
+APPLY SWOE n:=n
+STEP 2
+END
+# CLW2: the second length-dependent cluster (rand): STEP 3, WLB100e, STEP 1
+RULE CLW2 DIRECT
+P D 1 001 001^2n | 1100
+Q A | 11 101^2n 101 101
+STEP 3
+APPLY WLB100e n:=n+1
+STEP 1
+END
