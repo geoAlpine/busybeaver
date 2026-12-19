@@ -70,7 +70,13 @@ int main(int c, char **v) {
     for (int i = 0; i < W0; i++) { t[q] = Y[W0 - 1 - i] - '0'; t[q + 1] = 1; q += 2; }
     for (int i = 0; TL[i]; i++) t[q++] = TL[i] - '0';
     hi = q - 1; if (lo > p - 1) lo = p - 1;
-    int st = 0; double laps_log2 = 0; (void)laps_log2;
+    int st = 0;
+    if (getenv("TAPEFILE")) {   /* start from an arbitrary tape: "S HEADOFFSET CELLS" (as written by agQ_dm ovtapes) */
+        FILE *f = fopen(getenv("TAPEFILE"), "r"); char sc; long ho; static char cells[1 << 22];
+        if (!f || fscanf(f, " %c %ld %4194303s", &sc, &ho, cells) != 3) { printf("bad TAPEFILE\n"); return 5; } fclose(f);
+        memset(t, 0, 2 * SPAN); long n = strlen(cells); lo = SPAN - ho; hi = lo + n - 1; for (long z = 0; z < n; z++) t[lo + z] = cells[z] - '0';
+        p = SPAN; st = sc - 'A';
+    } double laps_log2 = 0; (void)laps_log2;
     for (int e = 0; e <= EV; e++) {
         /* run until settled */
         Home H[MAXH]; int nh = 0; long long i; int settled = 0, kx = 0;
@@ -141,6 +147,13 @@ int main(int c, char **v) {
               int s = t[p + 5 + 2 * k] + (k < nb ? N[k] : 0) + cy; t[p + 5 + 2 * k] = s & 1; cy = s >> 1; } }
         { int cy = 0; for (long k = 0; k < nb || cy; k++) { long pos = p - kx - 5 * k; if (useX && k >= D) { if (cy || (k < nb && N[k])) { printf("  BUG: X into strays\n"); return 4; } break; }
               int s = t[pos] + (k < nb ? N[k] : 0) + cy; t[pos] = s & 1; cy = s >> 1; if (pos < lo) lo = pos; } }
+        if (!xless) {   /* signature of the pre-overflow home (after the jump): W, frame, X read on the grid */
+            unsigned long long hx = 1469598103934665603ULL; long xt = 0;
+            long a0 = lo; while (a0 < p && !t[a0]) a0++;
+            for (long k = 0; p - kx - 5 * k >= a0; k++) { int b = t[p - kx - 5 * k]; if (b) xt = k + 1; }
+            for (long k = 0; k < xt; k++) hx = (hx ^ t[p - kx - 5 * k]) * 1099511628211ULL;
+            printf("  SIG W=%d kx=%d gap=", W, kx); for (int k = kx - 1; k >= 1; k--) putchar('0' + t[p - k]); printf(" Xbits=%ld Xhash=%016llx\n", xt, hx);
+        }
         free(NY); free(NX); free(N);
     }
     return 0;
