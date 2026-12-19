@@ -81,7 +81,7 @@ static char evkey[4096][400]; static long evcnt[4096]; static int nev;
 static void evk(const char *k) { if (!jom) return; for (int u = 0; u < nev; u++) if (!strcmp(evkey[u], k)) { evcnt[u]++; return; } if (nev < 4096) { snprintf(evkey[nev], 400, "%s", k); evcnt[nev++] = 1; } }
 static char par(long x) { return x < 0 ? '-' : x % 2 ? 'o' : 'e'; }
 static void mev(const char *name, long c) {
-    if (jom && (!strcmp(name, "LNEND") || !strcmp(name, "MERGE2"))) { starcnt++; if (curom > 0) { starviol++; RF(10); } }   /* called at a merge / LN end, before depth-- : frame depth-1 is the one closing */
+    if (jom && (!strcmp(name, "LNEND") || !strcmp(name, "MERGE2") || !strcmp(name, "HCOE"))) { starcnt++; if (curom > 0) { starviol++; RF(10); } }   /* called at a merge / LN end, before depth-- : frame depth-1 is the one closing */
     if (!jom) return; char b[96]; int d = depth - 1; long w = FN[d] ? FP[d][FN[d] - 1] : -1; int oddpre = 0; for (long u = 0; u + 1 < FN[d]; u++) if (FP[d][u] % 2) oddpre++;
     snprintf(b, sizeof b, "%s ft%d w%c t1%c t2%c FN%s FC%s K%c oddpre%d c%ld", name, FT[d], par(w), T[0].ty == 0 ? par(T[0].v) : 'x', nt > 1 && T[1].ty == 0 ? par(T[1].v) : 'x', FN[d] == 1 ? "=1" : FN[d] == 0 ? "=0" : ">1", FC[d] == NONE ? "N" : FC[d] < 2 ? "<2" : ">=2", par(FC[d]), oddpre, c < 0 ? -1 : c > 2 ? 3 : c);
     evk(b); }
@@ -120,13 +120,14 @@ static void zsig(long c, int J, long v, long j) {   /* agAT: ZSIG=1: the token c
     b[n] = 0; evk(b); }
 /* agAU: TAPECMP=1 debugging aid: render depth-0 loop-top states (counter known, v >= 0) as machine tapes and look for
    them, in order, in the real machine run (finds the first sweep where the model and the machine part). */
-static int tapecmp; static char *rs[20000]; static long rh[20000], rsw[20000]; static int nrs;
+static int tapecmp, virt; static char *rs[20000]; static long rh[20000], rsw[20000]; static int nrs;
 static void rput(char **b, long *n, long *cp, const char *w) { long l = strlen(w); if (*n + l + 1 > *cp) { *cp = (*cp + l) * 2; *b = realloc(*b, *cp); } memcpy(*b + *n, w, l); *n += l; (*b)[*n] = 0; }
 static void rrep(char **b, long *n, long *cp, const char *w, long k) { for (long u = 0; u < k; u++) rput(b, n, cp, w); }
 static void render(long c, int J, long v, long j, long r) {
+    if (virt) { virt = 0; return; }   /* a virtual state (HCO: the machine passes it with another separator) */
     if (!tapecmp || c == NONE || nrs >= 20000) return;
     if (depth > 1 || (depth == 1 && !getenv("SEP1"))) return;
-    if (depth == 1 && (FC[0] == NONE || FN[0] < 1)) return;
+    if (depth == 1 && (FC[0] == NONE || FN[0] < 1 || (FT[0] == 1 && !getenv("SEPJ0")) || FT[0] == 2)) return;
     if (!(J == J_HOME || ((J == J_Q1 || J == J_Q2 || J == J_T1 || J == J_T2) && v >= 0 && j >= 0))) return;
     char *b = malloc(64); long n = 0, cp = 64; b[0] = 0;
     if (depth == 1) { rput(&b, &n, &cp, "1"); rrep(&b, &n, &cp, "001", FC[0]); rput(&b, &n, &cp, "01");
@@ -151,7 +152,7 @@ static void render(long c, int J, long v, long j, long r) {
     rs[nrs] = b; rh[nrs] = head; rsw[nrs] = sweeps; nrs++;
 }
 static int model(long a0, long r0, long *k, long m) {
-    lastodd = 0; long c = a0; int J = J_HOME; long v = 0, j = 0, r = r0; np = 0; for (long i = 0; i < m; i++) P[np++] = k[i]; nz = 0; sweeps = 0; depth = 0; memset(nrhit, 0, sizeof nrhit); lastbr = "-";
+    lastodd = 0; long c = a0; int J = J_HOME; long v = 0, j = 0, r = r0; np = 0; for (long i = 0; i < m; i++) P[np++] = k[i]; nz = 0; sweeps = 0; depth = 0; memset(nrhit, 0, sizeof nrhit); lastbr = "-"; virt = 0;
     for (;;) {
         if (++sweeps > 2000000) { unk = "too many sweeps"; return 0; }
         if (jsig) jdump(c, J, v, j, r);
@@ -301,6 +302,15 @@ static int model(long a0, long r0, long *k, long m) {
                                        T = C(t1) C(t2) rest -> counter K + 4 t1 + LNE0, list C(t2+1) rest (C(t2+1) is restored as it is) */
             norule("LN end (bounce off the outer counter)"); mev("LNEND", c); hev(depth == 1 ? "LNEND0" : FT[depth-2] == 1 ? "LNJ0" : "LNN"); if (depth == 1 && nt >= 2 && T[1].ty == 0) { evk(T[1].v == 0 ? "LNEND depth0 t2=0 (k1 = 1)" : "LNEND depth0 t2>0"); if (T[1].v == 0) RF(3); } lastodd = "LNEND"; lastdepth = depth - 1; lnhit = 1;
             if (getenv("DBG")) { fprintf(stderr, "DBGLN d=%d parentFT=%d K=%ld T:", depth, depth >= 2 ? FT[depth-2] : -1, FC[depth-1]); for (long u = 0; u < nt && u < 5; u++) fprintf(stderr, " %c%ld", "CHEe"[T[u].ty], T[u].v); fprintf(stderr, "\n"); }
+            if (nt == 2 && T[0].ty == 0 && T[0].v >= 0 && T[1].ty == 2 && T[1].v >= 0 && depth >= 2 && FT[depth - 2] == 0 && !getenv("NOLNNE")) {
+                /* agAU LNNE: LN end inside a JN1 frame with the inner list C(t1) E1(x) (the "LN end: inner list not C C" class):
+                   as LNN, K + 2 t1 + 1 and the frame below loses t1 + 1; the inner level is then T2(-1, x+1) (no element).
+                   Read off the machine tape (HOME(0,[6,6,4,4],23), AGAU §2). */
+                norule("LNNE (LN end in a JN1 frame, inner list C(t1) E1(x))"); mev("LNNE", c); lastodd = "LNNE"; lastdepth = depth - 1;
+                depth--; free(FP[depth]);
+                if (FC[depth - 1] == NONE || FC[depth - 1] < T[0].v + 1) { unk = "LNNE: outer counter runs out"; return 0; }
+                c = FC[depth] + 2 * T[0].v + 1; FC[depth - 1] -= T[0].v + 1;
+                np = 0; v = -1; j = T[1].v + 1; J = J_T2; nz = 0; continue; }
             if (!(nt >= 3 && T[0].ty == 0 && T[0].v >= 0 && T[1].ty == 0 && T[1].v >= 0)) { unk = "LN end: inner list not C C"; return 0; }
             if (T[1].v % 2) { unk = "LN end: t2 odd"; return 0; }
             depth--; free(FP[depth]);
@@ -446,8 +456,9 @@ static int model(long a0, long r0, long *k, long m) {
                     { int okr = NL[nNL - 1].ty == 2 && NL[nNL - 1].v == 0; for (long u = 2; okr && u < nNL - 1; u++) if (!(NL[u].ty == 0 && NL[u].v >= 0 && NL[u].v % 2 == 0)) okr = 0;
                       if (!okr) { unk = "nest H C(y odd): rest not C(even).. E1(0)"; return 0; }
                       norule("HCO (nest H(h) C(y odd) R -> HOME [h+1, y-1, R])");
+                      if (NL[0].v % 2 == 0) { norule("HCO with h even (creates the odd h+1)"); c = nxc; mev("HCOE", c); hev("HCOE"); lastodd = "HCOE"; lastdepth = depth; }
                       c = nxc; np = 0; P[np++] = NL[0].v + 1; P[np++] = NL[1].v - 1; for (long u = 2; u < nNL - 1; u++) P[np++] = NL[u].v;
-                      J = J_HOME; r = 0; while (np > 1 && P[np - 1] == 0) { np--; r++; } nz = 0; v = 0; j = 0; continue; }
+                      J = J_HOME; r = 0; while (np > 1 && P[np - 1] == 0) { np--; r++; } nz = 0; v = 0; j = 0; virt = 1; continue; }
                     hcold: ; }
                 c = nxc; nz = 0; Z[nz++] = (Tok){1, NL[1].v + 2}; for (long u = 2; u < nNL; u++) Z[nz++] = NL[u];
                 np = 0; v = -1; j = NL[0].v; J = J_Q2; continue; }
