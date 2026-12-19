@@ -364,7 +364,7 @@ int main(void) {
     char ureasons[64][64]; long ucount[64]; int nur = 0;
     long chain = getenv("CHAIN") ? atol(getenv("CHAIN")) : 0;
     if (chain) {   /* agAI: model-only chains HOME -> HOME (no machine): I' check at every HOME, unknown reasons */
-        long tr = 0, viol = 0, unkc = 0, odds = 0; long maxm = 0;
+        long tr = 0, viol = 0, unkc = 0, odds = 0; long maxm = 0, na0 = 0;
         while (fgets(buf, 1 << 20, stdin)) {
             int n = 0; char *s = buf, *e; long R0 = strtol(s, &e, 10); if (e == s) continue; s = e;
             for (;;) { long v = strtol(s, &e, 10); if (e == s) break; in[n++] = v; s = e; }
@@ -375,6 +375,7 @@ int main(void) {
                 int nodd = 0; for (long u = 0; u < nout; u++) if (outk[u] % 2) nodd++;
                 if (nodd) odds++;
                 if (outk[0] % 2 || outk[0] < 2 || nodd > 1) { viol++; if (viol <= 5) { printf("OUTSIDE I' it %ld a=%ld r=%ld k:", it, outa, outr); for (long u = 0; u < nout && u < 30; u++) printf(" %ld", outk[u]); printf("\n"); } }
+                if (outa == 0 && getenv("CHAINA0") && ++na0 >= atol(getenv("CHAINA0"))) { if (getenv("CHAINPRINT0")) { printf("%ld", outr); for (long u = 0; u < nout; u++) printf(" %ld", outk[u]); printf("\n"); } break; }
                 if (getenv("CHAINPRINT0") && outa == 0) { printf("%ld", outr); for (long u = 0; u < nout; u++) printf(" %ld", outk[u]); printf("\n"); }
                 if (nout > MAXT / 2) break;
                 if (nout > maxm) maxm = nout;
