@@ -36,7 +36,7 @@ static long FC[MAXD], *FP[MAXD], FN[MAXD]; static int FT[MAXD]; static int depth
 static const char *nrname[32]; static long nrcnt[32], nrlines[32]; static int nnr; static int nrhit[32];
 static void norule(const char *why) { int f = -1; for (int u = 0; u < nnr; u++) if (!strcmp(nrname[u], why)) f = u; if (f < 0) { f = nnr++; nrname[f] = why; } nrcnt[f]++; nrhit[f] = 1; }
 #define NONE (-1)
-static long LJA = 0, LJB = 0, LJC = 0, LJD = 0, NEC = 0, NEX1 = 0, NEX2 = 0, NCMC = 0, LNNE = 0, LNNO = 0, LNC1 = 0, LNX1 = 0, LNC0 = 2, LNX0 = 0, LNE0 = 2;
+static long T2OMC = 1, LJA = 0, LJB = 0, LJC = 0, LJD = 0, NEC = 0, NEX1 = 0, NEX2 = 0, NCMC = 0, LNNE = 0, LNNO = 0, LNC1 = 0, LNX1 = 0, LNC0 = 2, LNX0 = 0, LNE0 = 2;
 static long sweeps; static int trace, oldq0; static long prerest, nnorm;
 static Tok NL[MAXT]; static long nNL, nxc, WP[MAXT], nwp; static int nft; static const char *nname;
 /* agAI: H(x) C(-1) C(-1) = (011)^(x+1) concatenates with the next word: H(x) C(-1) C(-1) w(y) = w(y+x+1) */
@@ -52,7 +52,7 @@ static int model(long a0, long r0, long *k, long m) {
     long c = a0; int J = J_HOME; long v = 0, j = 0, r = r0; np = 0; for (long i = 0; i < m; i++) P[np++] = k[i]; nz = 0; sweeps = 0; depth = 0; memset(nrhit, 0, sizeof nrhit);
     for (;;) {
         if (++sweeps > 2000000) { unk = "too many sweeps"; return 0; }
-        if (trace) { fprintf(stderr, "S%ld d=%d c=%ld %s v=%ld j=%ld r=%ld P[%ld]:", sweeps, depth, c, (const char*[]){"HOME","Q1","Q2","T1","T2","Q0","R0"}[J], v, j, r, np); for (long u = (np > 8 ? np - 8 : 0); u < np; u++) fprintf(stderr, " %ld", P[u]); fprintf(stderr, " Z[%ld]:", nz); for (long u = 0; u < nz && u < 8; u++) fprintf(stderr, " %c%ld", "CHEe"[Z[u].ty], Z[u].v); fprintf(stderr, "\n"); }
+        if (trace) { fprintf(stderr, "S%ld d=%d c=%ld %s v=%ld j=%ld r=%ld P[%ld]:", sweeps, depth, c, (const char*[]){"HOME","Q1","Q2","T1","T2","Q0","R0"}[J], v, j, r, np); for (long u = (np > 8 ? np - 8 : 0); u < np; u++) fprintf(stderr, " %ld", P[u]); fprintf(stderr, " Z[%ld]:", nz); for (long u = (getenv("TRZ") && atoi(getenv("TRZ")) == 1 && nz > 8 ? nz - 8 : 0); u < nz && u < (getenv("TRZ") ? (atoi(getenv("TRZ")) > 1 ? atoi(getenv("TRZ")) : nz) : 8); u++) fprintf(stderr, " %c%ld", "CHEe"[Z[u].ty], Z[u].v); fprintf(stderr, "\n"); }
         if (J == J_Q0 && oldq0) {   /* absorption cycle: two sweeps, Q0(X)|C(y) Z -> Q0(X+2)|C(y-1) Z  or (y = 0) R0(X+2)|Z ; c - 1 */
             nq0++;
             if (np < 1 || P[np - 1] % 2) { unk = "Q0: element before X odd"; return 0; }
@@ -113,6 +113,7 @@ static int model(long a0, long r0, long *k, long m) {
                 nft = 0; nxc = j; nname = "Q0H0"; nwp = 0; for (long u = 0; u < np; u++) WP[nwp++] = P[u];
                 nNL = 0; for (long u = 1; u < nz; u++) NL[nNL++] = Z[u]; goto startnest; } }
             else if (nz >= 2 && Z[0].ty == 1 && Z[0].v >= 1) { norule("Q0|H pass"); T[nt++] = (Tok){1, j + 2}; T[nt++] = (Tok){1, Z[0].v - 1}; for (long i = 1; i < nz; i++) T[nt++] = Z[i]; }
+            else if (nz == 1 && Z[0].ty == 3 && Z[0].v == 1 && !getenv("NOQ0E01")) { norule("Q0|E0(1) pass -> E0(X+2)"); T[nt++] = (Tok){3, j + 2}; }
             else if (nz == 1 && Z[0].ty == 3 && Z[0].v >= 1) { norule("Q0|E0 pass"); T[nt++] = (Tok){1, j + 2}; T[nt++] = (Tok){3, Z[0].v - 1}; }
             else if (nz == 1 && Z[0].ty == 3 && Z[0].v == 0) {   /* agAI Q0|E0(0): at once a nest behind the junction 1 (JN1), inner counter X, inner T1(-1,1) */
                 
@@ -141,9 +142,11 @@ static int model(long a0, long r0, long *k, long m) {
             else if (J == J_Q2) { if (j % 2 == 0) { unk = "Q2 with j even"; return 0; }
                 if (nz && Z[0].ty == 0 && Z[0].v >= 0) { T[nt++] = (Tok){0, j + 1}; T[nt++] = (Tok){0, Z[0].v - 1}; for (long i = 1; i < nz; i++) T[nt++] = Z[i]; }
                 else if (nz >= 2 && Z[0].ty == 1 && Z[0].v == 0) { norule("Q2|H(0) left start"); T[nt++] = (Tok){1, j + 1}; T[nt++] = (Tok){0, -1}; for (long i = 1; i < nz; i++) T[nt++] = Z[i]; }
+                else if (nz >= 3 && Z[0].ty == 1 && Z[0].v == 1 && Z[1].ty == 1 && Z[1].v == 1 && !getenv("NOQ2HH")) { norule("Q2|H(1) H(1)"); if (c == NONE || c < 1) { unk = "Q2HH with counter < 1"; return 0; } c--; T[nt++] = (Tok){0, j + 1}; T[nt++] = (Tok){0, 1}; T[nt++] = (Tok){0, -1}; for (long i = 2; i < nz; i++) T[nt++] = Z[i]; }
                 else if (nz >= 2 && Z[0].ty == 1 && Z[0].v >= 1) { T[nt++] = (Tok){0, j + 1}; T[nt++] = (Tok){1, Z[0].v - 1}; for (long i = 1; i < nz; i++) T[nt++] = Z[i]; }
                 else if (nz == 1 && Z[0].ty == 2 && Z[0].v == 0) T[nt++] = (Tok){3, j + 2};
                 else if (nz == 1 && Z[0].ty == 3 && Z[0].v >= 1) { T[nt++] = (Tok){0, j + 1}; T[nt++] = (Tok){3, Z[0].v - 1}; }
+                else if (nz == 1 && Z[0].ty == 3 && Z[0].v == 0 && getenv("Q2E0T")) { norule("Q2|E0(0) left start"); T[nt++] = (Tok){atoi(getenv("Q2E0T")), j + atoi(getenv("Q2E0X"))}; }
                 else if (nz == 1 && Z[0].ty == 2 && Z[0].v >= 1) { norule("Q2|E1(x>0) left start"); T[nt++] = (Tok){0, j + 1}; T[nt++] = (Tok){2, Z[0].v - 1}; }
                 else { if (getenv("DBG") && nz && Z[0].ty == 1) { fprintf(stderr, "DBG Q2H c=%ld v=%ld j=%ld Z:", c, v, j); for (long u = 0; u < nz && u < 6; u++) fprintf(stderr, " %c%ld", "CHEe"[Z[u].ty], Z[u].v); fprintf(stderr, " (nz %ld)\n", nz); }
                 unk = nz && Z[0].ty == 0 ? "Q2 meets C(-1) (nesting)" : nz && Z[0].ty == 1 ? "Q2 meets H" : nz && Z[0].ty == 3 ? "Q2 meets E0" : "Q2 meets E1(x>0)"; return 0; } }
@@ -151,6 +154,10 @@ static int model(long a0, long r0, long *k, long m) {
             else if (J == J_T2 && j % 2 && v >= 0) {   /* agAI T2O: T2(v, x odd): the left start stops at once (SWO at v): Q1(v,x) | E1(1), counter unchanged */
                 norule("T2O (T2 with x odd)");
                 J = J_Q1; nz = 0; Z[nz++] = (Tok){2, 1}; continue; }
+            else if (J == J_T2 && j % 2 && v < 0 && !getenv("NOT2OM")) {   /* agAR T2OM: T2(-1, x odd) -> Q2(-1, x) | E1(1) (as T2O, no element before) */
+                norule("T2OM (T2(-1, x odd))");
+                if (c == NONE || c < T2OMC) { unk = "T2OM: counter too small"; return 0; }
+                c -= T2OMC; J = J_Q2; nz = 0; Z[nz++] = (Tok){2, 1}; continue; }
             else if (J == J_T2) { if (j % 2 || j < 2) { unk = "T2 with x odd or < 2"; return 0; } if (v < 0) { if (depth == 0) { unk = "T2(-1,x) at depth 0"; return 0; } norule("T2(-1,x) pass"); } T[nt++] = (Tok){0, j}; T[nt++] = (Tok){2, 0}; }
         }
         (void)npre;
@@ -292,6 +299,7 @@ static int model(long a0, long r0, long *k, long m) {
                 c = nxc; long nu = 0; U[nu++] = (Tok){0, NL[0].v + 2};
                 if (NL[1].ty == 0 && NL[1].v >= 0) U[nu++] = (Tok){0, NL[1].v - 1};
                 else if (NL[1].ty == 1 && NL[1].v >= 1) U[nu++] = (Tok){1, NL[1].v - 1};
+                else if ((NL[1].ty == 2 || NL[1].ty == 3) && NL[1].v >= 1 && nNL == 2 && !getenv("NONCE")) { norule("nest C E(x>0)"); U[nu++] = (Tok){NL[1].ty, NL[1].v - 1}; }
                 else { if (getenv("DBG")) { fprintf(stderr, "DBGNCL %s ft=%d xc=%ld L:", nname, nft, nxc); for (long u = 0; u < nNL && u < 6; u++) fprintf(stderr, " %c%ld", "CHEe"[NL[u].ty], NL[u].v); fprintf(stderr, " (%ld)\n", nNL); } unk = "nest C L: L' not C or H(>=1)"; return 0; }
                 for (long u = 2; u < nNL; u++) U[nu++] = NL[u];
                 memcpy(T, U, nu * sizeof(Tok)); nt = nu; goto rightpass; }
@@ -432,7 +440,7 @@ static int machine(long A0, long R0, long *in, int n, long long MAXST) {
 }
 int main(void) {
     static long in[MAXT]; char *buf = malloc(1 << 20); long nm = 0, nmis = 0, nu = 0, nmfull = 0; int verb = getenv("VERB") != 0;
-    if (getenv("LJA")) LJA = atol(getenv("LJA")); if (getenv("LJB")) LJB = atol(getenv("LJB")); if (getenv("LJC")) LJC = atol(getenv("LJC")); if (getenv("LJD")) LJD = atol(getenv("LJD")); if (getenv("NEC")) NEC = atol(getenv("NEC")); if (getenv("NEX1")) NEX1 = atol(getenv("NEX1")); if (getenv("NEX2")) NEX2 = atol(getenv("NEX2")); if (getenv("NCMC")) NCMC = atol(getenv("NCMC")); if (getenv("LNNE")) LNNE = atol(getenv("LNNE")); if (getenv("LNNO")) LNNO = atol(getenv("LNNO")); if (getenv("LNC1")) LNC1 = atol(getenv("LNC1")); if (getenv("LNX1")) LNX1 = atol(getenv("LNX1")); if (getenv("LNC0")) LNC0 = atol(getenv("LNC0")); if (getenv("LNX0")) LNX0 = atol(getenv("LNX0")); if (getenv("LNE0")) LNE0 = atol(getenv("LNE0"));
+    if (getenv("T2OMC")) T2OMC = atol(getenv("T2OMC")); if (getenv("LJA")) LJA = atol(getenv("LJA")); if (getenv("LJB")) LJB = atol(getenv("LJB")); if (getenv("LJC")) LJC = atol(getenv("LJC")); if (getenv("LJD")) LJD = atol(getenv("LJD")); if (getenv("NEC")) NEC = atol(getenv("NEC")); if (getenv("NEX1")) NEX1 = atol(getenv("NEX1")); if (getenv("NEX2")) NEX2 = atol(getenv("NEX2")); if (getenv("NCMC")) NCMC = atol(getenv("NCMC")); if (getenv("LNNE")) LNNE = atol(getenv("LNNE")); if (getenv("LNNO")) LNNO = atol(getenv("LNNO")); if (getenv("LNC1")) LNC1 = atol(getenv("LNC1")); if (getenv("LNX1")) LNX1 = atol(getenv("LNX1")); if (getenv("LNC0")) LNC0 = atol(getenv("LNC0")); if (getenv("LNX0")) LNX0 = atol(getenv("LNX0")); if (getenv("LNE0")) LNE0 = atol(getenv("LNE0"));
     trace = getenv("TRACE") != 0; oldq0 = getenv("OLDQ0") != 0;
     long A0 = getenv("HOMEA") ? atol(getenv("HOMEA")) : 0; int nomach = getenv("NOMACHINE") != 0;
     long long MAXST = getenv("MAXSTEPS") ? atoll(getenv("MAXSTEPS")) : 2000000000LL;
