@@ -25,7 +25,7 @@ int main(int c,char**v){ long E=atol(v[1]); long PE=c>2?atol(v[2]):10000; long F
   count(top,&ndig,&neven);
   static long hd[64], hL[256], hnew[64][2]; long maxL=0, maxd=0; long minEvenAfter=1L<<60, minEvenAt=0; double minfrac=1; long minfracAt=0;
   static long gq[1<<16]; static unsigned char qb[1<<16];
-  long fallback=0, fullbad=0; long oddrun=0, maxoddrun=0, maxoddrunAt=0; static long *topv; topv=malloc(sizeof(long)*(E+8)); long ntopv=0; static long hage[21]; long nprov=0, nnotop=0; long maxqrun=0;
+  long fallback=0, fullbad=0; long oddrun=0, maxoddrun=0, maxoddrunAt=0; static long *topv; topv=malloc(sizeof(long)*(E+8)); long ntopv=0; static long hage[21]; long nprov=0, nnotop=0; long maxqrun=0; long touchV=-1; long cfbad=0;
   long hsecond[64]={0}; /* number of odd digits between the 1st and 2nd even digit */
   for(long e=2;e<E;e++){
     /* read digits */
@@ -50,13 +50,13 @@ int main(int c,char**v){ long E=atol(v[1]); long PE=c>2?atol(v[2]):10000; long F
     need(newtop_rel+2);
     if(vlen > qn+1){
       /* V - Q locally. region: up to P = first 1 of V at rel >= qn, anchor A = next 1 above P */
-      long P=base+qn; while(!b[P]) P++; long A=P+1; while(A<=top && !b[A]) A++;
+      long P=base+qn; while(!b[P]) P++; long A=P+1; while(A<=top && !b[A]) A++; if(off+P>touchV) touchV=off+P;
       if(A>top){ fallback++; goto full; }
       long nd0,ne0; count(A,&nd0,&ne0);
       long br=0; for(long i=0;i<=P-base;i++){ int x=b[base+i]-(i<qn?qb[i]:0)-br; br= x<0; b[base+i]= x&1; } if(br){fprintf(stderr,"borrow escaped\n");return 1;}
       long nd1,ne1; count(A,&nd1,&ne1); ndig+=nd1-nd0; neven+=ne1-ne0;
       /* new top bit */
-      long ot=top; b[base+newtop_rel]=1; top=base+newtop_rel; long gnew=top-ot-1; topv[ntopv++]=off+top; if(dumpA && e>=dumpA && e<=dumpB){ printf("E %ld chain",e); for(int l=0;l<=L;l++) printf(" %ld",gq[l]); printf(" new %ld next:",gnew); { long pp=base,pr=base-1; for(int q=0;q<12;q++){ while(pp<=top&&!b[pp])pp++; if(pp>top)break; printf(" %ld",pp-pr-1); pr=pp; pp++; } } printf("\n"); }
+      long ot=top; b[base+newtop_rel]=1; top=base+newtop_rel; long gnew=top-ot-1; { long cf=0; for(int l=0;l<=L;l++){ long gg=gq[l]; long nn= gg%2? (5*gg+1)/2 : 5*gg/2; cf+=nn+gg+3; } if(cf!=gnew) cfbad++; } topv[ntopv++]=off+top; if(dumpA && e>=dumpA && e<=dumpB){ printf("E %ld chain",e); for(int l=0;l<=L;l++) printf(" %ld",gq[l]); printf(" new %ld next:",gnew); { long pp=base,pr=base-1; for(int q=0;q<12;q++){ while(pp<=top&&!b[pp])pp++; if(pp>top)break; printf(" %ld",pp-pr-1); pr=pp; pp++; } } printf("\n"); }
       if(gnew%2){ oddrun++; if(oddrun>maxoddrun){maxoddrun=oddrun;maxoddrunAt=e;} } else oddrun=0; ndig++; if(gnew%2==0) neven++; if(gnew<64) hnew[gnew][0]++;
       (void)hnew;
     } else {
@@ -73,13 +73,13 @@ int main(int c,char**v){ long E=atol(v[1]); long PE=c>2?atol(v[2]):10000; long F
     /* j' = bitlen(S_final - 1) + 1, S_final = 2^(j+sh) - Q.  bitlen = j+sh unless S_final-1 < 2^(j+sh-1) */
     { long jn=j+sh+1; if(qn>=j+sh-1){ fprintf(stderr,"epoch %ld: Q close to 2^(j+sh): check j' by hand\n",e); } j=jn; }
     if(top-base+1>j){ printf("epoch %ld: bitlen(U)=%ld > j=%ld (violates U<2^j)\n",e,top-base+1,j); return 1; }
-    if(FE && e%FE==0){ long nd,ne; count(top,&nd,&ne); { long prv=base-1, run=0; for(long q=base;q<=top;q++) if(b[q]){ if((q-prv-1)%2){run++; if(run>maxqrun)maxqrun=run;} else run=0; prv=q; } } if(nd!=ndig||ne!=neven){ fullbad++; printf("recount mismatch at %ld: %ld/%ld vs %ld/%ld\n",e,nd,ne,ndig,neven); ndig=nd; neven=ne; } }
+    if(FE && e%FE==0){ long nd,ne; count(top,&nd,&ne); { long lo2=0,hi2=ntopv; while(lo2<hi2){ long m=(lo2+hi2)/2; if(topv[m]<=touchV) lo2=m+1; else hi2=m; } long mxd=0, prv0=base-1; for(long q=base;q<=top;q++) if(b[q]){ if(q-prv0-1>mxd) mxd=q-prv0-1; prv0=q; } printf("  recount at %ld: untouched top bits K=%ld (K/E=%.4f), digits %ld, max digit in U %ld\n",e,ntopv-lo2,(double)(ntopv-lo2)/e,nd,mxd); } { long prv=base-1, run=0; for(long q=base;q<=top;q++) if(b[q]){ if((q-prv-1)%2){run++; if(run>maxqrun)maxqrun=run;} else run=0; prv=q; } } if(nd!=ndig||ne!=neven){ fullbad++; printf("recount mismatch at %ld: %ld/%ld vs %ld/%ld\n",e,nd,ne,ndig,neven); ndig=nd; neven=ne; } }
     if(e>=1000){ if(neven<minEvenAfter){minEvenAfter=neven;minEvenAt=e;} double f=(double)neven/ndig; if(f<minfrac){minfrac=f;minfracAt=e;} }
     if(chk) { printf("overflow %ld: j=%ld d=%ld chain=%d digits(next U_end)=%ld even=%ld\n",e,j,d,L+1,ndig,neven); }
     else if(e%PE==0){ printf("epoch %ld: j=%ld digits=%ld even=%ld frac=%.4f maxd=%ld maxchain=%ld\n",e,j,ndig,neven,(double)neven/ndig,maxd,maxL); fflush(stdout); }
   }
   printf("done %ld epochs. j=%ld digits=%ld even=%ld; maxd=%ld maxchain=%ld; min even (e>=1000) %ld at %ld; min frac %.4f at %ld; fallbacks %ld; recount mismatches %ld\n",E,j,ndig,neven,maxd,maxL,minEvenAfter,minEvenAt,minfrac,minfracAt,fallback,fullbad);
-  printf("max run of odd new top digits %ld (ending at epoch %ld); max run of consecutive odd digits inside U at recounts %ld\n",maxoddrun,maxoddrunAt,maxqrun);
+  printf("top digit = sum(n_l+g_l+3) failed %ld times\n",cfbad); printf("max run of odd new top digits %ld (ending at epoch %ld); max run of consecutive odd digits inside U at recounts %ld\n",maxoddrun,maxoddrunAt,maxqrun);
   printf("stop digit ends at an original top bit: %ld, not: %ld; birth epoch / current epoch (20 bins):",nprov,nnotop); for(int i=0;i<21;i++) printf(" %ld",hage[i]); printf("\n");
   printf("d hist:"); for(int i=0;i<30;i++) printf(" %ld",hd[i]); printf("\nchain hist:"); for(int i=0;i<32;i++) printf(" %ld",hL[i]); printf("\n");
   printf("odd digits between 1st and 2nd even:"); for(int i=0;i<40;i++) printf(" %ld",hsecond[i]); printf("\n");
