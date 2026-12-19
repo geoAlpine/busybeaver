@@ -398,3 +398,21 @@ P D 001 01 001 001 001 001 0 | $
 Q D 01 001 001 001 001 0001 0 | $
 STEP 61
 END
+# ---- SWL: SW on the first segment k_1 = 2n+2 of G, whose left is the blank end ($ 1 = $ 0001): gives W0 (the P of BS)
+RULE SWL DIRECT
+P A $ 1 001^2n 001 001 | 011011^m 00
+Q A $ | 011011^n 011011 0011 011011^m 01
+APPLY SW n:=2n+1
+END
+# ---- the counter at 0 (the start of the EXHAUSTED case): with the counter gone the left end is "$ 1 01" = "$ 0101",
+# and the same rules apply (the blank end supplies the 0s); the counter's 01 disappears and a G-like tape remains.
+RULE LT0 DIRECT
+P A $ 1 01 001001^n 001001 | 011011^m 00
+Q A $ | 011011^n 011011 0111 011011^m 01
+APPLY LT n:=n
+END
+RULE XL10 DIRECT
+P D $ 1 01 001001^n 001001 1 001^2p 001 | 0
+Q D $ 001^2n 001 001 001 0 001^2p 001 001 | 0
+APPLY XL1 n:=n p:=p
+END
