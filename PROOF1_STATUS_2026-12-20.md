@@ -143,7 +143,7 @@ Cross-check: in the first 120 transitions it finds 9 (Π) births (Z blank 2, E1(
 |---|---|---|---|---|---|
 | chain from HOME(6,[2],0) (`PROG=1`, stopped by the time limit) | 1 796 | 3.28·10¹¹ | blank 22, E1(0) 14, C(0)^j E1(0) 82, **other 1** | 0 | 0 |
 
-The exception (§5.1) is the first (Π) birth on the blank orbit whose Z is outside every rule-covered family.
+The exception (§5.1) is the first (Π) birth seen on the blank orbit whose Z is outside every rule-covered family.
 
 ### 5.1 A (Π) birth on the blank orbit with Z ∉ COV? [OBSERVED]
 
@@ -161,7 +161,11 @@ The exception (§5.1) is the first (Π) birth on the blank orbit whose Z is outs
      common failure shape off the orbit (AGBL §3.2: 41 of the SEED-3 failures).
   3. It is also an M3 violation (AGBE): R = H(3) C(−1) Z, and Z is not C(0)^m E1(0). AGBH §4 predicted that M1–M3 on the blank
      run would be fragile. This is the first violation seen.
-- Independent check with AGBL's own tool (`agBL_zsrc` from the blank tape, 3.1·10¹¹ steps): running; see the next commit.
+- Independent check with AGBL's own tool (`T=310000000000 ./_build/agBL_zsrc` from the blank tape; `agBL_zsrc` does not share code
+  with `agBM_pi`): the birth is at **t = 295 970 089 302**, type c1, n = 5, the same Z. **UNT = 0**: cells of Z were written after
+  t_LP. The last D-record is **G** (t_D = 275 830 324 087, t_LP = 275 832 146 134). The written part is C(2)³ H(1) C(0), the rest is
+  untouched C(0)^14 E1(0). So it is **(U1) that fails**, with a G record (where (W) is meant to hold). In the whole run to 3.1·10¹¹
+  steps: 117 (Π) births (a1 22, all Z blank; c1 94; c2 1); (U1) with a HOME/G record at 89 + 1; Z ∈ C(≥0)* E1(0) at all but this one.
 
 ### 5.2 Where the blank-orbit (Π) births are [OBSERVED]
 
@@ -183,6 +187,7 @@ about 120 of 0. The a > 0 transitions HOME(a,k,r) → HOME(a−1,k,r+1) have no 
 |---|---|---|---|---|---|
 | hm: a = 0, all k_i even, k1 ≥ 2, m ≤ 20, mixed scales (small / band / wide), r ≤ 60 | 6 000 (main 4 707, exhausted 1 293) | main **0**; exhausted 1 224 | in at most 53 exhausted transitions (43 Z of classes 5–7, plus n = 1 with C(0)^j E1(0)) | 0 | 1 (safe) |
 | hx: a = 0, all k_i even ≥ 2, 5 ≤ m ≤ 60, values in bands with minimum 2…40, r ≤ 90, only c′ < 0 | 2 400 | 1 293 | in at most 49 transitions (2.0 %); in 3 of 266 with min k ≥ 24 | 0 | — |
+| hmain: a = 0, all k_i even, k1 ≥ 2 (10 % chance of a zero entry), 2 ≤ m ≤ 80, values up to 90, r ≤ 90, only c′ ≥ 0 | 3 000 | **0** | — | — | 0 |
 | ex4: every HOME with a ≤ 2, m ≤ 4, k_i ≤ 11 (any parity), r ≤ 3 | 271 440 | 1 449 | 0 (all blank, E1(0), C(0)^j E1(0); n ∈ {3, 7}) | 0 | 0 |
 | `agBJ_rob RAND=5000 SEED=11` (I''' HOMEs, 3·10⁷ steps each) | many | 32 562 | AGBJ flags: has C(−1) 62, H(even) 2, E1(x>0) 14, E0(n−2) 1 | 0 | 5 (safe) |
 | `agBJ_rob RAND=3000 OUT=1 SEED=13 KMAX=40` (outside I''', 2·10⁷ steps each) | many | 12 737 | AGBJ flags: has C(−1) 122, H(even) 3, E1(x>0) 8, E0(n−2) 1 | 0 | 4 (safe) |
@@ -208,7 +213,8 @@ Closure of "all even" (agAY_step, one transition from a = 0 HOMEs):
 So "all even, k1 ≥ 2" (and its variants without zeros) is not closed, as AGAA §4 found.
 
 What these runs say:
-1. **Main-case transitions have no (Π) births**: 4 707 random and 41 on the orbit, 0 births. See the candidate lemma (T_main) below.
+1. **Main-case transitions have no (Π) births**: 4 707 random (hm), 3 000 more with m ≤ 80, values up to 90 and r ≤ 90 (hmain),
+   and 41 on the orbit: 0 births. See the candidate lemma (T_main) below.
 2. **Exhausted transitions produce non-COV Z at about 2 % per transition, from all-even HOMEs of every size tested.** This includes
    lists with no zero and all values ≥ 24. A HOME predicate made of parities and sizes cannot exclude them, even for one transition.
 3. **The blank orbit is not special in this respect.** It had 1 non-COV birth in roughly 10² exhausted transitions (61 in the first
@@ -241,7 +247,7 @@ closure needs.
 ### 7.2 What any proof of (T) needs (decomposition)
 
 1. **(T_main)** In an a = 0 transition of AGAA's main case (all k_i even, k1 ≥ 2, c′ ≥ 0) there is no (Π) birth. [OBSERVED]
-   (§5.2, §6: 0 in 4 748 transitions).
+   (§5.2, §6: 0 in 7 748 transitions).
    - Sketch, not checked. In AGAA §3's rule chain the right returns stop only at four kinds of place:
      (a) C(odd) followed by a whole segment token, which starts with 0 (S_eff = `0…`, not (Π));
      (b) C(−1) right after the restored C(j+1) of a dissolve at a 0-segment, followed by a token starting with 0 (c2 with S = `0…`);
@@ -310,7 +316,7 @@ transitions either: births after a last HOME are births of the run from that HOM
   - `LISTPR=1`, `NPR`, `MAXST`.
 
   Z classes: 0 blank, 1 E1(0), 2 C(0)^j E1(0), 3 C(2p) E1(0), 4 C(2p) blank, 5 other C(≥0)* E1(0), 6 other L_tok, 7 outside L_tok.
-- Scratchpad (not in the repo): blankLong.txt, orbTR.txt, hm.*, hx.*, ex4.*, rob_I11.txt, rob_O13.txt, zsrc_blank.txt, part2.md,
+- Scratchpad (not in the repo): blankLong.txt, orbTR.txt, hm.*, hx.*, hmain.*, ex4.*, fam.txt, rob_I11.txt, rob_O13.txt, zsrc_blank.txt, part2.md,
   and the Python generators and tabulators (main.py, ana.py, ana2.py, chk*.py).
 
 
