@@ -1673,3 +1673,24 @@ STEP 6
 APPLY BEYH n:=n
 STEP 1
 END
+
+# BERAS: the sweep over 011011 pairs before 00 (canonical-form variant of RA, as in SW)
+RULE BERAS INDUCTION n
+P A 100 | 011011^n 00
+Q A 100100^n 100 | 00
+BASE
+INDSTEP
+STEP 6
+APPLY BERAS
+END
+# BELIFESW: the life for w = 11 H(2n) Z with Z starting with 0 (R = (011)^(2n) 0 0 ...): the E1 sweep is RA, 2 steps and
+# LW back; it returns C at c+5 (A1 at c+6 inside the LW application); no E0 at c+5; the life ends in C at c-1.
+RULE BELIFESW DIRECT
+P A 1 | 0 110 11 011011^n 00
+Q C | 1 0 110 110 110^2n 1
+STEP 6
+APPLY BERAS n:=n
+STEP 2
+APPLY LW n:=2n+1
+STEP 4
+END
