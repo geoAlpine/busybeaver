@@ -37,6 +37,7 @@ static const char *nrname[32]; static long nrcnt[32], nrlines[32]; static int nn
 static void norule(const char *why) { int f = -1; for (int u = 0; u < nnr; u++) if (!strcmp(nrname[u], why)) f = u; if (f < 0) { f = nnr++; nrname[f] = why; } nrcnt[f]++; nrhit[f] = 1; }
 #define NONE (-1)
 static long sweeps; static int trace, oldq0; static long prerest;
+static Tok NL[MAXT]; static long nNL, nxc, WP[MAXT], nwp; static int nft; static const char *nname;
 static int model(long a0, long r0, long *k, long m) {
     long c = a0; int J = J_HOME; long v = 0, j = 0, r = r0; np = 0; for (long i = 0; i < m; i++) P[np++] = k[i]; nz = 0; sweeps = 0; depth = 0; memset(nrhit, 0, sizeof nrhit);
     for (;;) {
@@ -80,6 +81,21 @@ static int model(long a0, long r0, long *k, long m) {
             if (nz >= 1 && Z[0].ty == 0 && Z[0].v >= 0) { T[nt++] = (Tok){1, j + 2}; T[nt++] = (Tok){0, Z[0].v - 1}; for (long i = 1; i < nz; i++) T[nt++] = Z[i]; }
             else if (nz == 1 && Z[0].ty == 2 && Z[0].v >= 1) { T[nt++] = (Tok){1, j + 2}; T[nt++] = (Tok){2, Z[0].v - 1}; }
             else if (nz == 1 && Z[0].ty == 2 && Z[0].v == 0) { T[nt++] = (Tok){2, j + 2}; }
+            else if (nz >= 2 && Z[0].ty == 1 && Z[0].v == 0) {   /* agAI Q0H0: Q0(X) | H(0) L: an inner tape behind the junction after p (JN1), counter X */
+                if (nz == 2 && Z[1].ty == 2 && Z[1].v == 0) {   /* Q0(X) | H(0) E1(0): Q1(p, X+1) | E0(2), counter unchanged (as HCE) */
+                    norule("Q0H0E (Q0|H(0) E1(0))"); T[nt++] = (Tok){1, j}; T[nt++] = (Tok){3, 2}; }
+                else {
+                nft = 0; nxc = j; nname = "Q0H0"; nwp = 0; for (long u = 0; u < np; u++) WP[nwp++] = P[u];
+                nNL = 0; for (long u = 1; u < nz; u++) NL[nNL++] = Z[u]; goto startnest; } }
+            else if (nz >= 2 && Z[0].ty == 1 && Z[0].v >= 1) { norule("Q0|H pass"); T[nt++] = (Tok){1, j + 2}; T[nt++] = (Tok){1, Z[0].v - 1}; for (long i = 1; i < nz; i++) T[nt++] = Z[i]; }
+            else if (nz == 1 && Z[0].ty == 3 && Z[0].v >= 1) { norule("Q0|E0 pass"); T[nt++] = (Tok){1, j + 2}; T[nt++] = (Tok){3, Z[0].v - 1}; }
+            else if (nz == 1 && Z[0].ty == 3 && Z[0].v == 0) {   /* agAI Q0|E0(0): at once a nest behind the junction 1 (JN1), inner counter X, inner T1(-1,1) */
+                
+                if (depth >= MAXD - 1) { unk = "nesting too deep"; return 0; }
+                norule("Q0E0N (Q0|E0(0) nest)");
+                nnest++; FC[depth] = c; FN[depth] = np; FP[depth] = malloc((np + 1) * sizeof(long)); memcpy(FP[depth], P, np * sizeof(long)); FT[depth] = 0; depth++;
+                if (depth > maxdepth) maxdepth = depth;
+                c = j; np = 0; v = -1; j = 1; J = J_T1; nz = 0; continue; }
             else { unk = "Q0: next not C(>=0) or E1"; return 0; }
         }
         else if (J == J_HOME) { nconv = np; for (long i = 0; i < r + 1; i++) T[nt++] = (Tok){0, 0}; T[nt++] = (Tok){2, 0}; }
@@ -99,13 +115,18 @@ static int model(long a0, long r0, long *k, long m) {
             }
             else if (J == J_Q2) { if (j % 2 == 0) { unk = "Q2 with j even"; return 0; }
                 if (nz && Z[0].ty == 0 && Z[0].v >= 0) { T[nt++] = (Tok){0, j + 1}; T[nt++] = (Tok){0, Z[0].v - 1}; for (long i = 1; i < nz; i++) T[nt++] = Z[i]; }
+                else if (nz >= 2 && Z[0].ty == 1 && Z[0].v == 0) { norule("Q2|H(0) left start"); T[nt++] = (Tok){1, j + 1}; T[nt++] = (Tok){0, -1}; for (long i = 1; i < nz; i++) T[nt++] = Z[i]; }
                 else if (nz >= 2 && Z[0].ty == 1 && Z[0].v >= 1) { T[nt++] = (Tok){0, j + 1}; T[nt++] = (Tok){1, Z[0].v - 1}; for (long i = 1; i < nz; i++) T[nt++] = Z[i]; }
                 else if (nz == 1 && Z[0].ty == 2 && Z[0].v == 0) T[nt++] = (Tok){3, j + 2};
                 else if (nz == 1 && Z[0].ty == 3 && Z[0].v >= 1) { T[nt++] = (Tok){0, j + 1}; T[nt++] = (Tok){3, Z[0].v - 1}; }
+                else if (nz == 1 && Z[0].ty == 2 && Z[0].v >= 1) { norule("Q2|E1(x>0) left start"); T[nt++] = (Tok){0, j + 1}; T[nt++] = (Tok){2, Z[0].v - 1}; }
                 else { if (getenv("DBG") && nz && Z[0].ty == 1) { fprintf(stderr, "DBG Q2H c=%ld v=%ld j=%ld Z:", c, v, j); for (long u = 0; u < nz && u < 6; u++) fprintf(stderr, " %c%ld", "CHEe"[Z[u].ty], Z[u].v); fprintf(stderr, " (nz %ld)\n", nz); }
                 unk = nz && Z[0].ty == 0 ? "Q2 meets C(-1) (nesting)" : nz && Z[0].ty == 1 ? "Q2 meets H" : nz && Z[0].ty == 3 ? "Q2 meets E0" : "Q2 meets E1(x>0)"; return 0; } }
-            else if (J == J_T1) { if (j % 2 == 0 || j < 1) { unk = "T1 with x even or < 1"; return 0; }  if (v < 0) { unk = "T1 left pass with no element (x != 3 path)"; return 0; } T[nt++] = (Tok){2, j + 1}; }
-            else if (J == J_T2) { if (j % 2 || j < 2) { unk = "T2 with x odd or < 2"; return 0; } if (v < 0) { unk = "T2 left pass with no element"; return 0; } T[nt++] = (Tok){0, j}; T[nt++] = (Tok){2, 0}; }
+            else if (J == J_T1) { if (j % 2 == 0 || j < 1) { unk = "T1 with x even or < 1"; return 0; }  if (v < 0) { if (depth == 0) { unk = "T1(-1,x) at depth 0"; return 0; } norule("T1(-1,x) pass"); } T[nt++] = (Tok){2, j + 1}; }
+            else if (J == J_T2 && j % 2 && v >= 0) {   /* agAI T2O: T2(v, x odd): the left start stops at once (SWO at v): Q1(v,x) | E1(1), counter unchanged */
+                norule("T2O (T2 with x odd)");
+                J = J_Q1; nz = 0; Z[nz++] = (Tok){2, 1}; continue; }
+            else if (J == J_T2) { if (j % 2 || j < 2) { unk = "T2 with x odd or < 2"; return 0; } if (v < 0) { if (depth == 0) { unk = "T2(-1,x) at depth 0"; return 0; } norule("T2(-1,x) pass"); } T[nt++] = (Tok){0, j}; T[nt++] = (Tok){2, 0}; }
         }
         (void)npre;
         /* obstruction: converting T[i] (i < nconv, i >= 1; T[0] at the left end) needs run of T[i+1] even.
@@ -122,21 +143,31 @@ static int model(long a0, long r0, long *k, long m) {
             for (long i = nconv - 1; i >= 1 && stop < 0; i--) ; }
         if (stop >= 0) {
             long i = stop; if (T[i].v < 0 || T[i].v % 2) { unk = "SWO with v odd"; return 0; } if (i == 0 && T[i].v < 2) { unk = "SWO at the first element with v < 2"; return 0; }
-            if (!(i + 2 < nt && T[i + 2].ty == 0 && T[i + 2].v >= 0)) { unk = "SWO: token after the odd one not C(>=0)"; return 0; }
+            int e1n = (i + 2 == nt - 1 && (T[i + 2].ty == 2 || T[i + 2].ty == 3));
+            if (!e1n && !(i + 2 < nt && T[i + 2].ty == 0 && T[i + 2].v >= 0)) { if (getenv("DBG")) { fprintf(stderr, "DBGSWO"); for (long u = i; u < nt && u < i + 5; u++) fprintf(stderr, " %c%ld", "CHEe"[T[u].ty], T[u].v); fprintf(stderr, "\n"); } unk = "SWO: token after the odd one not C(>=0)"; return 0; }
+            if (e1n) norule("SWO before E1 (ODDE)");
             np = 0; for (long u = 0; u < i; u++) P[np++] = T[u].v; v = T[i].v; j = T[i + 1].v; J = J_Q1;
-            nz = 0; Z[nz++] = (Tok){0, T[i + 2].v + 1}; for (long u = i + 3; u < nt; u++) Z[nz++] = T[u];
+            nz = 0; Z[nz++] = (Tok){T[i + 2].ty, T[i + 2].v + 1}; for (long u = i + 3; u < nt; u++) Z[nz++] = T[u];
             continue;   /* this was a partial sweep (no left end) */
         }
         /* ---- left end */
-        if (nt < 2) { unk = "list too short"; return 0; }
+        if (nt < 2 && !(nt == 1 && T[0].ty == 2)) { unk = "list too short"; return 0; }
         if (c == 0 && depth > 0) {   /* the inner counter is 0: the inner list merges into the outer element w */
             nmerge++;
+            if (FT[depth - 1] == 0 && nt == 1 && T[0].ty == 2 && T[0].v >= 0) {   /* agAI MERGE1E: JN1 merge of a lone E1(t): Q0(w+t) | E0(0) */
+                norule("MERGE1E (JN1 merge of E1(t))");
+                depth--; c = FC[depth]; long X = FP[depth][FN[depth] - 1] + T[0].v;
+                np = FN[depth] - 1; memcpy(P, FP[depth], np * sizeof(long)); free(FP[depth]);
+                if (np < 1) { unk = "MERGE1E with no element before w"; return 0; }
+                nz = 0; Z[nz++] = (Tok){3, 0}; J = J_Q0; j = X; continue; }
             if (FT[depth - 1] == 1) {   /* agAI MERGE2: inner tape behind a separator: C(t1) H(x) rest -> Q2(w+t1+1, x) | rest */
                 norule("MERGE2");
                 if (getenv("DBG")) { fprintf(stderr, "DBGM2 w=%ld T:", FP[depth-1][FN[depth-1]-1]); for (long u = 0; u < nt && u < 5; u++) fprintf(stderr, " %c%ld", "CHEe"[T[u].ty], T[u].v); fprintf(stderr, "\n"); }
-                if (!(nt >= 2 && T[0].ty == 0 && T[0].v >= 0)) { unk = "MERGE2: first inner token not C(>=0)"; return 0; }
+                int e1only = (nt == 1 && T[0].ty == 2 && T[0].v >= 0);
+                if (!e1only && !(nt >= 2 && T[0].ty == 0 && T[0].v >= 0)) { unk = "MERGE2: first inner token not C(>=0)"; return 0; }
                 depth--; c = FC[depth]; long X = FP[depth][FN[depth] - 1] + T[0].v + 1;
                 long nu = 0; for (long u = 0; u < FN[depth] - 1; u++) U[nu++] = (Tok){0, FP[depth][u]}; U[nu++] = (Tok){0, X}; free(FP[depth]);
+                if (e1only) { np = nu - 2; for (long u = 0; u < np; u++) P[u] = U[u].v; v = np >= 0 ? U[np].v : -1; if (np < 0) np = 0; j = X; J = J_T2; nz = 0; continue; }
                 prerest = nu; for (long u = 1; u < nt; u++) U[nu++] = T[u];
                 memcpy(T, U, nu * sizeof(Tok)); nt = nu; goto rightpass; }
             if (T[0].v < 2 || T[0].v % 2 || T[1].v % 2) norule("MERGE with t1 odd or 0, or t2 odd");
@@ -146,6 +177,12 @@ static int model(long a0, long r0, long *k, long m) {
                 depth--; c = FC[depth]; long X = FP[depth][FN[depth] - 1] + T[0].v;
                 np = FN[depth] - 1; memcpy(P, FP[depth], np * sizeof(long)); free(FP[depth]);
                 nz = 0; Z[nz++] = (Tok){2, T[1].v + 1}; J = J_Q0; j = X; continue; }
+            if (nt >= 3 && T[0].ty == 0 && T[0].v >= 0 && T[1].ty == 1) {   /* agAI MERGEH: C(t1) H(x) rest -> Q0(w+t1) | H(x+1) rest */
+                norule("MERGEH (JN1 merge, H second)");
+                depth--; c = FC[depth]; long X = FP[depth][FN[depth] - 1] + T[0].v;
+                np = FN[depth] - 1; memcpy(P, FP[depth], np * sizeof(long)); free(FP[depth]);
+                nz = 0; Z[nz++] = (Tok){1, T[1].v + 1}; for (long u = 2; u < nt; u++) Z[nz++] = T[u];
+                J = J_Q0; j = X; continue; }
             if (nt < 2 || T[1].ty != 0 || T[1].v < 0) { if (getenv("DBG")) { fprintf(stderr, "DBGM w=%ld T:", FP[depth-1][FN[depth-1]-1]); for (long u = 0; u < nt && u < 5; u++) fprintf(stderr, " %c%ld", "CHEe"[T[u].ty], T[u].v); fprintf(stderr, "\n"); }
                 unk = "merge: second inner token not C(>=0)"; return 0; }
             depth--; c = FC[depth]; long X = FP[depth][FN[depth] - 1] + T[0].v;
@@ -153,6 +190,9 @@ static int model(long a0, long r0, long *k, long m) {
             nz = 0; Z[nz++] = (Tok){0, T[1].v + 1}; for (long u = 2; u < nt; u++) Z[nz++] = T[u];
             J = J_Q0; j = X; continue;
         }
+        if (c != NONE && nt == 1 && T[0].ty == 2 && T[0].v >= 2 && T[0].v % 2 == 0) {   /* T1(-1,x): the list is E1(x+1) only */
+            if (c >= 1) c--; else { unk = "T1(-1,x) with c = 0 at depth 0"; return 0; }
+            v = -1; j = T[0].v; J = J_T2; np = 0; nz = 0; continue; }
         if (c != NONE) {
             if (T[0].ty != 0 || T[0].v < 2 || T[0].v % 2) { unk = "LT: first element not even>=2"; return 0; }
             if (T[1].ty == 0 && T[1].v % 2) { unk = "LT: second run odd"; return 0; }
@@ -169,6 +209,35 @@ static int model(long a0, long r0, long *k, long m) {
             long nu = 0; U[nu++] = (Tok){0, T[2].v + 2}; U[nu++] = (Tok){0, T[3].v - 1}; for (long i = 4; i < nt; i++) U[nu++] = T[i];
             memcpy(T, U, nu * sizeof(Tok)); nt = nu;
         }
+        if (0) {
+        startnest: ;   /* agAI: generic start of an inner tape. Frame prefix WP (w last), type nft, counter nxc, inner list NL */
+            if (depth >= MAXD - 1) { unk = "nesting too deep"; return 0; }
+            { char nb[64]; snprintf(nb, sizeof nb, "%s", nname); }
+            nnest++; FC[depth] = c; FN[depth] = nwp; FP[depth] = malloc((nwp + 1) * sizeof(long)); memcpy(FP[depth], WP, nwp * sizeof(long)); FT[depth] = nft; depth++;
+            if (depth > maxdepth) maxdepth = depth;
+            if (nNL >= 2 && NL[0].ty == 0 && NL[0].v >= 0 && !(nNL == 2 && NL[1].ty == 2 && NL[1].v == 0)) {   /* C(t1) L': the inner record Q2(-1, t1+1) | L' with counter nxc+1
+                                       (for L' = C(t2) rest the inner pass gives T = C(t1+2) C(t2-1) rest, counter nxc) */
+                norule(nft ? "NEST2 C L" : (nname[0] == 'Q' ? "Q0H0 nest C L" : "NEST C L"));
+                if (!nft && nname[0] == 'N' && (NL[0].v % 2 || NL[1].ty != 0 || NL[1].v % 2 || WP[nwp - 1] < 2)) norule("NEST with t1 or t2 odd, v < 2, or t2 not C");
+                c = nxc; long nu = 0; U[nu++] = (Tok){0, NL[0].v + 2};
+                if (NL[1].ty == 0 && NL[1].v >= 0) U[nu++] = (Tok){0, NL[1].v - 1};
+                else if (NL[1].ty == 1 && NL[1].v >= 1) U[nu++] = (Tok){1, NL[1].v - 1};
+                else { unk = "nest C L: L' not C or H(>=1)"; return 0; }
+                for (long u = 2; u < nNL; u++) U[nu++] = NL[u];
+                memcpy(T, U, nu * sizeof(Tok)); nt = nu; goto rightpass; }
+            if (nNL >= 2 && NL[0].ty == 1 && NL[1].ty == 0 && NL[1].v >= 0) {   /* H(h) C(y) rest: inner record Q2(-1,h) | H(y+2) rest */
+                norule(nft ? "NEST2 H C" : (nname[0] == 'Q' ? "Q0H0 nest H C" : "NEST H C"));
+                c = nxc; nz = 0; Z[nz++] = (Tok){1, NL[1].v + 2}; for (long u = 2; u < nNL; u++) Z[nz++] = NL[u];
+                np = 0; v = -1; j = NL[0].v; J = J_Q2; continue; }
+            if (nNL == 2 && NL[0].ty == 1 && NL[0].v == 1 && NL[1].ty == 2 && NL[1].v == 0) {   /* H(1) E1(0): T1(-1,3) -> T2(-1,4) -> HOME([4]) */
+                norule(nft ? "NEST2 H1 E" : (nname[0] == 'Q' ? "Q0H0 nest H1 E" : "NEST H1 E"));
+                c = nxc; np = 0; v = -1; j = 3; J = J_T1; nz = 0; continue; }
+            if (nNL == 2 && NL[0].ty == 0 && NL[0].v >= 0 && NL[1].ty == 2 && NL[1].v == 0) {   /* C(t) E1(0): inner T1(-1, t+3) */
+                norule(nft ? "NEST2 C E" : (nname[0] == 'Q' ? "Q0H0 nest C E" : "NEST C E (NEST1)"));
+                c = nxc; np = 0; v = -1; j = NL[0].v + 3; J = J_T1; nz = 0; continue; }
+            if (getenv("DBG")) { fprintf(stderr, "DBGSN %s ft=%d xc=%ld L:", nname, nft, nxc); for (long u = 0; u < nNL && u < 5; u++) fprintf(stderr, " %c%ld", "CHEe"[NL[u].ty], NL[u].v); fprintf(stderr, " (%ld)\n", nNL); }
+            unk = nft ? "NEST2: inner list of another shape" : nname[0] == 'Q' ? "Q0H0: inner list of another shape" : "NEST: inner list of another shape"; return 0;
+        }
         /* ---- right pass */
         rightpass: ;
         np = 0; long i = 0;
@@ -180,62 +249,27 @@ static int model(long a0, long r0, long *k, long m) {
             if (c == NONE) { J = J_HOME; r = 0; while (np > 1 && P[np - 1] == 0) { np--; r++; } continue; }
             if (depth > 0) { J = J_HOME; r = 0; while (np > 1 && P[np - 1] == 0) { np--; r++; } continue; }
             nout = np; memcpy(outk, P, np * sizeof(long)); outr = 0; while (nout > 1 && outk[nout - 1] == 0) { nout--; outr++; } outa = c; return 1; }
+        if (np == 0 && depth > 0 && t.ty == 2 && t.v >= 2 && t.v % 2 == 0 && i == nt - 1) { v = -1; j = t.v; J = J_T2; nz = 0; continue; }
         if (np == 0) { unk = "right pass stops at the first token"; return 0; }
         v = P[--np];
         if (t.ty == 0 && (t.v % 2 != 0)) { /* C(odd z), z >= -1 */
-            if (i + 1 < nt && T[i + 1].ty == 0 && T[i + 1].v == -1) {   /* NESTING: push the outer frame (c, P with v last) */
-                nnest++;
-                if (depth >= MAXD - 1) { unk = "nesting too deep"; return 0; }
-                if (c == NONE) { unk = "nesting without counter"; return 0; }
-                if (i + 2 == nt - 1 && T[i + 2].ty == 2 && T[i + 2].v == 0) {   /* NEST0: only E1(0) after C(-1) [OBSERVED: z = 1, v = 4] */
-                    if (t.v != 1 || v != 4) { unk = "NEST0 with z != 1 or v != 4"; return 0; }
-                    norule("NEST0 (only E1(0) after C(-1))");
-                    if (c < 3) { unk = "NEST0 with c < 3"; return 0; }
-                    FC[depth] = c - 3; FN[depth] = np + 1; FP[depth] = malloc((np + 1) * sizeof(long)); memcpy(FP[depth], P, np * sizeof(long)); FP[depth][np] = v; FT[depth] = 0; depth++;
-                    if (depth > maxdepth) maxdepth = depth;
-                    c = 4; np = 1; P[0] = 2; r = 0; J = J_HOME; continue;
-                }
-                if (i + 3 == nt - 1 && T[i + 2].ty == 0 && T[i + 2].v == 0 && T[i + 3].ty == 2 && T[i + 3].v == 0) {   /* NEST1 [OBSERVED]: inner T1(-1,3) -> T2(-1,4) -> HOME([4]) */
-                    if (t.v != 1 || v < 1) norule("NEST1 with z != 1 or v = 0");
-                    if (t.v + 1 < 2) { unk = "NEST1 with inner counter < 2"; return 0; }
-                    FC[depth] = c; FN[depth] = np + 1; FP[depth] = malloc((np + 1) * sizeof(long)); memcpy(FP[depth], P, np * sizeof(long)); FP[depth][np] = v; FT[depth] = 0; depth++;
-                    if (depth > maxdepth) maxdepth = depth;
-                    c = t.v + 1 - 2; np = 1; P[0] = 4; r = 0; J = J_HOME; continue; }
-                if (!(i + 3 < nt && T[i + 2].ty == 0 && T[i + 2].v >= 0 && T[i + 3].ty == 0 && T[i + 3].v >= 0)) {
-                    if (getenv("DBG")) { fprintf(stderr, "DBGN c=%ld v=%ld z=%ld tail:", c, v, t.v); for (long u = i + 2; u < nt && u < i + 6; u++) fprintf(stderr, " %c%ld", "CHEe"[T[u].ty], T[u].v); fprintf(stderr, "\n"); }
-                    unk = "nesting: fewer than 2 C tokens after C(-1)"; return 0; }
-                if (T[i + 2].v % 2 || T[i + 3].v % 2 || v < 2) norule("NEST with t1 or t2 odd or v < 2");
-                FC[depth] = c; FN[depth] = np + 1; FP[depth] = malloc((np + 1) * sizeof(long)); memcpy(FP[depth], P, np * sizeof(long)); FP[depth][np] = v; FT[depth] = 0; depth++;
-                if (depth > maxdepth) maxdepth = depth;
-                c = t.v + 1;   /* inner counter j = z+2, minus the inner LT */
-                long nu = 0; U[nu++] = (Tok){0, T[i + 2].v + 2}; U[nu++] = (Tok){0, T[i + 3].v - 1}; for (long u = i + 4; u < nt; u++) U[nu++] = T[u];
-                memcpy(T, U, nu * sizeof(Tok)); nt = nu; goto rightpass;
+            if (i + 2 == nt - 1 && T[i + 1].ty == 0 && T[i + 1].v == -1 && T[i + 2].ty == 2 && T[i + 2].v == 0) {   /* agAI N0 (was NEST0): C(z odd) C(-1) E1(0) at the end:
+                                       the absorption junction Q0(z-1) | E0(3) with p = v (not a nest) */
+                norule("N0 (C(odd) C(-1) E1(0))");
+                P[np++] = v; j = t.v - 1; J = J_Q0; nz = 0; Z[nz++] = (Tok){3, 3}; continue; }
+            if (i + 1 < nt && T[i + 1].ty == 0 && T[i + 1].v == -1) {   /* NESTING (JN1): C(z odd) C(-1) L: inner tape behind the junction 1 after v, counter z+1 */
+                nft = 0; nxc = t.v + 1; nname = "NEST"; nwp = 0; for (long u = 0; u < np; u++) WP[nwp++] = P[u]; WP[nwp++] = v;
+                nNL = 0; for (long u = i + 2; u < nt; u++) NL[nNL++] = T[u]; goto startnest;
             }
-            if (i + 1 < nt && T[i + 1].ty == 1 && T[i + 1].v == 0) { unk = "odd run followed by H(0)"; return 0; }
+
             J = J_Q1; j = t.v + 2; nz = 0; for (long u = i + 1; u < nt; u++) Z[nz++] = T[u]; continue; }
         if (t.ty == 1 && t.v % 2 && i + 1 < nt && T[i + 1].ty == 0 && T[i + 1].v == -1) {
-            if (i + 3 < nt && T[i + 2].ty == 0 && T[i + 2].v >= 0 && T[i + 3].ty == 0 && T[i + 3].v >= 0) {   /* agAI NEST2: H(x odd) C(-1) C(t1) C(t2): inner tape behind the separator of v, counter x-1 */
-                if (c == NONE) { unk = "NEST2 without counter"; return 0; }
-                if (depth >= MAXD - 1) { unk = "nesting too deep"; return 0; }
-                norule("NEST2 (H(odd) C(-1))");
-                nnest++; FC[depth] = c; FN[depth] = np + 1; FP[depth] = malloc((np + 1) * sizeof(long)); memcpy(FP[depth], P, np * sizeof(long)); FP[depth][np] = v; FT[depth] = 1; depth++;
-                if (depth > maxdepth) maxdepth = depth;
-                c = t.v - 1;
-                long nu = 0; U[nu++] = (Tok){0, T[i + 2].v + 2}; U[nu++] = (Tok){0, T[i + 3].v - 1}; for (long u = i + 4; u < nt; u++) U[nu++] = T[u];
-                memcpy(T, U, nu * sizeof(Tok)); nt = nu; goto rightpass; }
-            if (i + 3 < nt && T[i + 2].ty == 1 && ((T[i + 3].ty == 0 && T[i + 3].v >= 0) || (T[i + 3].ty == 2 && T[i + 3].v == 0))) {   /* agAI NEST2H: H(x odd) C(-1) H(h) C(y) rest: inner record Q2(-1,h) | H(y+2) rest, counter x-1;
-                                       H(x) C(-1) H(1) E1(0): inner T1(-1,3) -> T2(-1,4) -> HOME([4]) */
-                if (c == NONE) { unk = "NEST2 without counter"; return 0; }
-                if (depth >= MAXD - 1) { unk = "nesting too deep"; return 0; }
-                norule("NEST2H (H(odd) C(-1) H)");
-                if (T[i + 3].ty == 2 && T[i + 2].v != 1) { unk = "NEST2H E1 with h != 1"; return 0; }
-                if (T[i + 3].ty == 2 && t.v - 1 < 2) { unk = "NEST2H E1 with inner counter < 2"; return 0; }
-                nnest++; FC[depth] = c; FN[depth] = np + 1; FP[depth] = malloc((np + 1) * sizeof(long)); memcpy(FP[depth], P, np * sizeof(long)); FP[depth][np] = v; FT[depth] = 1; depth++;
-                if (depth > maxdepth) maxdepth = depth;
-                c = t.v - 1;
-                if (T[i + 3].ty == 2) { c -= 2; np = 1; P[0] = 4; r = 0; J = J_HOME; continue; }
-                long h = T[i + 2].v, y = T[i + 3].v; nz = 0; Z[nz++] = (Tok){1, y + 2}; for (long u = i + 4; u < nt; u++) Z[nz++] = T[u];
-                np = 0; v = -1; j = h; J = J_Q2; continue; }
+            if (i + 2 == nt - 1 && T[i + 2].ty == 2 && T[i + 2].v == 0) {   /* agAI HCE: H(x odd) C(-1) E1(0) at the end: Q1(v, x) | E0(2), counter unchanged */
+                norule("HCE (H(odd) C(-1) E1(0))");
+                J = J_Q1; j = t.v; nz = 0; Z[nz++] = (Tok){3, 2}; continue; }
+            /* agAI NEST2: H(x odd) C(-1) L: an inner tape behind the separator of v (JN0), counter x-1 */
+            nft = 1; nxc = t.v - 1; nname = "NEST2"; nwp = 0; for (long u = 0; u < np; u++) WP[nwp++] = P[u]; WP[nwp++] = v;
+            nNL = 0; for (long u = i + 2; u < nt; u++) NL[nNL++] = T[u]; goto startnest;
             if (getenv("DBG")) { fprintf(stderr, "DBGHC c=%ld v=%ld x=%ld tail:", c, v, t.v); for (long u = i + 1; u < nt && u < i + 6; u++) fprintf(stderr, " %c%ld", "CHEe"[T[u].ty], T[u].v); fprintf(stderr, " (%ld left)\n", nt - i - 1); } unk = "H(odd) followed by C(-1)"; return 0; }
         if (t.ty == 1 && t.v % 2 == 0) {   /* H(even x): the absorption junction Q0(x) (XR0 for x = 0, Q0R, Q0RE) or R0(x) = Q2(x,-1) (Q0R0) */
             P[np++] = v;
@@ -248,18 +282,27 @@ static int model(long a0, long r0, long *k, long m) {
             if ((n2.ty == 0 && n2.v >= 0) || n2.ty == 2) {
                 if (n2.ty == 2 && t.v == 0 && n2.v == 0) norule("XR0E (H(0) E1(0))");
                 j = t.v; J = J_Q0; nz = 0; for (long u = i + 1; u < nt; u++) Z[nz++] = T[u]; continue; }
+            if (n2.ty == 1 && t.v >= 2) { j = t.v; J = J_Q0; nz = 0; for (long u = i + 1; u < nt; u++) Z[nz++] = T[u]; continue; }
+            if (n2.ty == 3 && i + 1 == nt - 1) { if (t.v == 0) norule("XR0 before E0"); j = t.v; J = J_Q0; nz = 0; Z[nz++] = n2; continue; }
             unk = "H(even) followed by H or E0"; return 0; }
         if (t.ty == 1) { J = J_Q2; j = t.v; nz = 0; for (long u = i + 1; u < nt; u++) Z[nz++] = T[u]; if (nz == 0) { unk = "H at the end"; return 0; } continue; }
         if (t.ty == 3 && t.v % 2 == 1 && t.v >= 1 && i == nt - 1) { if (t.v == 1 && v < 0) norule("TR1 with x = 1 and no element"); J = J_T1; j = t.v; nz = 0; continue; }
         if (t.ty == 2 && t.v % 2 == 0 && t.v >= 2 && i == nt - 1) { J = J_T2; j = t.v; nz = 0; continue; }
-        if (t.ty == 3 && t.v % 2 == 0 && t.v >= 2 && i == nt - 1) {   /* E0(even x): an EMPTY inner tape with counter x+1 [OBSERVED] */
+        if (t.ty == 3 && t.v % 2 == 0 && t.v >= 0 && i == nt - 1) {   /* E0(even x): an EMPTY inner tape with counter x+1 (E0E), i.e. the inner T1(-1,1) with counter x (agAI; EMP for x >= 2 is T1(-1,1), T2(-1,2)) */
             if (v < 1) norule("E0(even) after a 0 element");
-            if (c == NONE) { unk = "E0(even) without counter"; return 0; }
+            
             if (depth >= MAXD - 1) { unk = "nesting too deep"; return 0; }
-            if (t.v + 1 < 3) { unk = "E0(even) with inner counter < 3"; return 0; }
             nnest++; FC[depth] = c; FN[depth] = np + 1; FP[depth] = malloc((np + 1) * sizeof(long)); memcpy(FP[depth], P, np * sizeof(long)); FP[depth][np] = v; FT[depth] = 0; depth++;
             if (depth > maxdepth) maxdepth = depth;
-            c = t.v + 1 - 3; np = 1; P[0] = 2; r = 0; J = J_HOME; continue; }
+            if (t.v == 0) norule("E0E with n = 0 (inner counter 1)");
+            c = t.v; np = 0; v = -1; j = 1; J = J_T1; nz = 0; continue; }
+        if (t.ty == 2 && t.v % 2 == 1 && i == nt - 1) {   /* agAI NESTE: E1(odd x) at the end = H(x) C(-1) with nothing after: inner T1(-1,1), counter x-1 */
+            
+            if (depth >= MAXD - 1) { unk = "nesting too deep"; return 0; }
+            norule("NESTE (E1(odd) at the end)");
+            nnest++; FC[depth] = c; FN[depth] = np + 1; FP[depth] = malloc((np + 1) * sizeof(long)); memcpy(FP[depth], P, np * sizeof(long)); FP[depth][np] = v; FT[depth] = 1; depth++;
+            if (depth > maxdepth) maxdepth = depth;
+            c = t.v - 1; np = 0; v = -1; j = 1; J = J_T1; nz = 0; continue; }
         unk = t.ty == 3 ? "right pass meets E0(even or <3)" : t.ty == 2 ? "right pass meets E1(odd or 2)" : "right pass meets other"; return 0;
     }
 }
