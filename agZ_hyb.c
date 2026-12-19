@@ -64,11 +64,13 @@ static int popcell(Stk *s) {   /* the cell nearest the head; blank if empty */
 #define ISSMALL(r) ((u64)(r).len * (r).n <= SMALLC)
 /* recompress: fold stretches of single cells (len 1, n 1) into periodic runs; identity of strings */
 static void recompress(Stk *s) {
-  long n = s->n; Run *v = s->v; Run *out = malloc(((n + 1) * (SMALLC + 1) + 64) * sizeof(Run));   /* pass 1 may expand a small entry into up to SMALLC single cells */ long m = 0;
+  long n = s->n; Run *v = s->v; static Run *outb, *o2b; static long outcap, o2cap; static unsigned char *bufb; static long bufcap;
+  if (((n + 1) * (SMALLC + 1) + 64) > outcap) { outcap = 2 * ((n + 1) * (SMALLC + 1) + 64); outb = realloc(outb, outcap * sizeof(Run)); bufb = realloc(bufb, outcap); }
+  Run *out = outb;   /* pass 1 may expand a small entry into up to SMALLC single cells */ long m = 0;
   long start = s->low - 140; if (start < 0) start = 0; if (start > n) start = n;
   memcpy(out, v, start * sizeof(Run)); m = start;
   long i = start;
-  unsigned char *buf = malloc((n + 1) * (SMALLC + 1));
+  unsigned char *buf = bufb;
   while (i < n) {
 
 
@@ -104,9 +106,9 @@ static void recompress(Stk *s) {
     }
     i = j;
   }
-  free(buf);
   /* pass 2: slide runs toward the head through matching single cells, absorb whole copies, merge equal runs */
-  Run *o2 = malloc((m + 2) * sizeof(Run)); long m2 = start;
+  if (m + 2 > o2cap) { o2cap = 2 * (m + 2); o2b = realloc(o2b, o2cap * sizeof(Run)); }
+  Run *o2 = o2b; long m2 = start;
   memcpy(o2, out, start * sizeof(Run));
   for (long e = start; e < m; e++) {
     Run r = out[e];
@@ -140,8 +142,9 @@ static void recompress(Stk *s) {
     }
     o2[m2++] = r;
   }
-  free(out); out = o2; m = m2;
-  memcpy(v, out, m * sizeof(Run)); s->n = m; free(out);
+  out = o2; m = m2;
+  if (m > s->cap) { s->cap = m; s->v = realloc(s->v, m * sizeof(Run)); v = s->v; }
+  memcpy(v, out, m * sizeof(Run)); s->n = m;
   s->singles = m; s->low = m;
 }
 /* ---------- plain simulator for checking ---------- */
