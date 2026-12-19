@@ -1694,3 +1694,50 @@ STEP 2
 APPLY LW n:=2n+1
 STEP 4
 END
+
+# BERAO: the sweep over 011011 pairs before 011 0 0
+RULE BERAO INDUCTION n
+P A 100 | 011011^n 011 0 0
+Q A 100100^n 100 | 011 0 0
+BASE
+INDSTEP
+STEP 6
+APPLY BERAO
+END
+# BELIFEHO: the life for w = 11 H(2n+1) Z with Z starting with 0 (any token but C(-1)): the E1 sweep turns at the 0 of
+# H (D0) and comes back by LW; it returns C at c+5; no E0 at c+5.
+RULE BELIFEHO DIRECT
+P A 1 | 0 110 11 011011^n 011 0 0
+Q C | 1 0 110 110 110^2n 1100
+STEP 6
+APPLY BERAO n:=n
+STEP 8
+APPLY LW n:=2n+1
+STEP 4
+END
+
+# BERAC: the sweep over 011011 pairs before a 1
+RULE BERAC INDUCTION n
+P A 100 | 011011^n 1
+Q A 100100^n 100 | 1
+BASE
+INDSTEP
+STEP 6
+APPLY BERAC
+END
+# BELIFEC: the life for w = 11 C(2n-1) Z (R = (011)^(2n) 1 ..., n >= 0; n = 0 is R starting with 1): the sweep meets the 1
+# after an even number of 011 and comes back by LW; it returns C at c+5; no E0 at c+5.
+RULE BELIFEC DIRECT
+P A 1 | 0 110 11 011011^n 1
+Q C | 1 0 110 110 110^2n
+STEP 6
+APPLY BERAC n:=n
+APPLY LW n:=2n+1
+STEP 4
+END
+# BELIFE00: the life for w starting with 0: D0 at c+4, no excursion at all.
+RULE BELIFE00 DIRECT
+P A 1 | 0 110 0
+Q C | 1 0 1 1 0 0
+STEP 9
+END
