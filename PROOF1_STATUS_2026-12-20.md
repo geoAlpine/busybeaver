@@ -322,3 +322,11 @@ transitions either: births after a last HOME are births of the run from that HOM
 
 
 No machine decided
+
+## 取りまとめ役の確認（2026-12-20）
+
+- 依存の図のラベルは、各文書の取りまとめ役の節と合っている（N0–N13 は [PROVEN]）。
+- 空テープの軌道上の例外（t = 295 970 089 302、n = 5、Z = C(2)³ H(1) C(0)¹⁵ E1(0)）は、2 つの道具が独立に見つけた。取りまとめ役は再現していないので [OBSERVED] とする。
+- 計画上の判断: (T) は I''' の閉包と同じくらい難しい。#1 の決着には、閉じた HOME の不変量か、1 遷移についての全称の主張 (U) が要る。
+
+No machine decided.
