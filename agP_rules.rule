@@ -4,6 +4,7 @@
 # CYC0 (z = 0) / CYC1 (z = 1): X ends in a 0 digit followed by n 1-digits, Y ends in a 0 digit followed by
 # m 1-digits:  X -> X+1, Y -> Y+1 in 30 + 8n + 6m steps.  The higher digits of X and Y are window context
 # (never read).
+# OVF0 / OVF1: the overflow lap (X all ones), frames z = 0 (needs Y odd) and z = 1.
 SPEC 1RB0RF_1LC1RE_0LD0LC_1RD0RB_1RA0RB_1RC---
 # SWA: A runs right over the 1-digits of Y:  A0 1RB, B1 1RE, E0 1RA   (A | 0 1 0  ->  1 1 1 A |)
 RULE SWA INDUCTION n
@@ -81,4 +82,44 @@ STEP 6
 STEP 3
 STEP 2
 STEP 10
+END
+# DSB: DS ending at the blank left end
+RULE DSB INDUCTION n
+P D $ 1^n | 1 0
+Q D $ | 0 0 1^n+1
+BASE
+STEP 3
+INDSTEP
+STEP 3
+APPLY DSB
+END
+# OVF0: overflow lap, frame z = 0, X = 2^n - 1 (all n digits 1; the prefix 11 is the left end), Y ends in a 0 digit
+# after m+1 >= 1 one-digits:  -> X = 0 with n+1 digits, z = 1, the home moves 1 cell right, the right digits
+# (Y+1) now sit at R index 3k-1 (residue 2).  49 + 8n + 6m steps.
+RULE OVF0 DIRECT
+P A $ 11 11^n 0 1011 | 0 100^m+1 0
+Q A $ 11 01^n+1 1 1011 | 0 0^3m+2 1
+APPLY SWA n:=m+1
+STEP 2
+APPLY CL n:=3m+5
+STEP 4
+STEP 5
+APPLY DSB n:=2n+3
+STEP 3
+APPLY BE n:=n+2
+STEP 10
+END
+# OVF1: overflow lap, frame z = 1, X = 2^n - 1, Y ends in a 0 digit after m one-digits:
+# -> X = 0 with n digits, z = 0, the home moves 1 cell left, (Y+1) now at R index 3k+1 (residue 1).  25 + 8n + 6m steps.
+RULE OVF1 DIRECT
+P A $ 11 11^n 1 1011 | 0 100^m 0
+Q A $ 11 01^n 0 1011 | 0 0^3m+1 1
+APPLY SWA n:=m
+STEP 2
+APPLY CL n:=3m+2
+STEP 4
+APPLY DSB n:=2n+2
+STEP 3
+APPLY BE n:=n+1
+STEP 2
 END
