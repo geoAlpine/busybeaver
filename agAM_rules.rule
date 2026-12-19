@@ -1207,3 +1207,28 @@ STEP 1
 APPLY WLB0010 n:=n+1
 STEP 1
 END
+# inner records with no element before (v = -1, behind a junction; the wall: only the inner counter's last 001 01 is read): T1(-1,2n+1) -> T2(-1,2n+2) and T2(-1,2n+2) -> HOME([2n+2]) of the inner tape
+RULE T1M DIRECT
+P D 001 01 001^2n 001 | $
+Q D 01 001^2n 001 001 0 | $
+APPLY CL2
+APPLY LW1 n:=2n+1
+APPLY CL3
+APPLY WRB110e n:=n+1
+APPLY WLB001e0 n:=n+1
+APPLY CL1
+APPLY Q0R0 n:=n
+END
+RULE T2M DIRECT
+P D 001 01 001^2n 001 001 0 | $
+Q D 01 001^2n 001 001 0001 0 | $
+APPLY WLD00100 n:=1
+APPLY CL2
+APPLY LW1 n:=2n+1
+APPLY CL3
+APPLY WRB110e n:=n+1
+APPLY WLB001e0 n:=n+1
+APPLY CL1
+APPLY RP n:=n+1
+APPLY HE
+END
