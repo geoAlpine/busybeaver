@@ -1,0 +1,142 @@
+# agQ_rules.rule (agent Q, 2026-12-19): candidate 3, the lap rules of all three frames seen in the chain of events.
+# Extends agH_rules.rule (rules CL, BZ, WALK, RET, CYC copied unchanged from there).
+# Frames (home = state A on the middle 1, then 0101, then Y as pairs v1, least significant first; to the left the
+# gap word, then X as words v0000, least significant next to the gap):
+#   F0  gap ""            (normal frame)                       lap CYC   (agent H)
+#   F7  gap "00000 01"    (the word above the "01" frozen at 0) lap LAP7  : X+1, Y+1 in 86 + 10n + 8m steps
+#   F2  gap "10000 01"    (the word above the "01" frozen at 1) lap LAP2  : X+1, Y+1 in 86 + 10n + 8m steps
+# (n = trailing 1 digits of X, m = trailing 1 digits of Y.)  The ...E variants are the epochs (X all 1s, blank beyond).
+# agH_rules.rule (agent H, 2026-12-18, round 8): the home-to-home cycle of candidate 3, proved for all parameters.
+# Home (normal frame): state A on the middle cell (a 1), then 0101, then Y as pairs v1 (least significant first);
+# to the left, X as words v0000 (least significant next to the middle).
+# CYC: X ends in a 0 digit followed by n 1-digits, Y ends in a 0 digit followed by m 1-digits:
+#      X -> X+1 and Y -> Y+1 in 34 + 10n + 8m steps.
+SPEC 1RB1LC_0RC0RB_1LD0LA_1LE---_1LF0LA_1LA0LB
+# CL: A on a 1 walks left over 1-digits: each word 10000 becomes 11111 (A1 1LC, C0 1LD, D0 1LE, E0 1LF, F0 1LA)
+# (written with the 0000 of the next word on the left, so that the checker's canonical rotation
+#  0000 (10000)^n = (00001)^n 0000 is the same in CL and in CYC)
+RULE CL INDUCTION n
+P A 0000 10000^n | 1
+Q A 0000 | 11111^n 1
+BASE
+INDSTEP
+STEP 5
+APPLY CL
+END
+# BZ: B clears 1s rightward (B1 = 0RB) and stops on a 0
+RULE BZ INDUCTION n
+P B | 1^n 0
+Q B 0^n | 0
+BASE
+INDSTEP
+STEP 1
+APPLY BZ
+END
+# WALK: A | 0 0 1 -> 1 A | 0 0   (A0 1RB, B0 0RC, C1 0LA)
+RULE WALK INDUCTION n
+P A | 00 1^n
+Q A 1^n | 00
+BASE
+INDSTEP
+STEP 3
+APPLY WALK
+END
+# RET: A walks left over 1s, turning pairs 11 into 01 (A1 1LC, C1 0LA)
+RULE RET INDUCTION n
+P A 11^n | 1
+Q A | 1 01^n
+BASE
+INDSTEP
+STEP 2
+APPLY RET
+END
+# CYC: the whole cycle
+RULE CYC DIRECT
+P A 00000 10000^n | 1 0101 11^m 01
+Q A 10000 00000^n | 1 0101 01^m 11
+APPLY CL n:=n
+STEP 6
+APPLY BZ n:=5n+5
+STEP 7
+APPLY WALK n:=2m+3
+STEP 5
+APPLY RET n:=m+1
+END
+
+# ---------------------------------------------------------------- agent Q
+# CLF: the left walk entered in state F: F0 1LA, A1 1LC, C0 1LD, D0 1LE, E0 1LF  (one word per 5 steps)
+RULE CLF INDUCTION n
+P F 00001^n | 0
+Q F | 0 11111^n
+BASE
+INDSTEP
+STEP 5
+APPLY CLF
+END
+# RET1: RET with an odd run of 1s on the left (one 1 is left over)
+RULE RET1 INDUCTION n
+P A 1 11^n | 1
+Q A 1 | 1 01^n
+BASE
+INDSTEP
+STEP 2
+APPLY RET1
+END
+# WALKC: WALK entered in state C: C1 0LA, A0 1RB, B0 0RC moves the hole one cell right
+RULE WALKC INDUCTION n
+P C 0 | 1^n 0
+Q C 1^n 0 | 0
+BASE
+INDSTEP
+STEP 3
+APPLY WALKC
+END
+# RDE: D on 0 next to an odd run of 1s: D0 1LE, E1 0LA, then RET1
+RULE RDE DIRECT
+P D 1 1 1 11^n | 0
+Q A 1 | 1 01^n 0 1
+STEP 2
+APPLY RET1 n:=n
+END
+# LAP7: frame F7 (gap 0000001 = frozen word 00000 then 01).  X+1, Y+1 in 53+5n+2+(5n+10)+2+(6m+12)+7+2m = 86+10n+8m
+RULE LAP7 DIRECT
+P A 00000 10000^n 00000 01 | 1 0101 11^m 01
+Q A 10000 00000^n 00000 01 | 1 0101 01^m 11
+STEP 53
+APPLY CLF n:=n
+STEP 2
+APPLY BZ n:=5n+10
+STEP 2
+APPLY WALK n:=2m+4
+STEP 7
+APPLY RET1 n:=m
+END
+# LAP2: frame F2 (gap 1000001 = frozen word 10000 then 01).  X+1, Y+1 in 19+5n+2+(5n+10)+50+6m+1+(2+2(m+1)) = 86+10n+8m
+RULE LAP2 DIRECT
+P A 00000 10000^n 10000 01 | 1 0101 11^m 01
+Q A 10000 00000^n 10000 01 | 1 0101 01^m 11
+STEP 19
+APPLY CLF n:=n
+STEP 2
+APPLY BZ n:=5n+10
+STEP 50
+APPLY WALKC n:=2m
+STEP 1
+APPLY RDE n:=m+1
+END
+# Epochs: X is all 1s and the tape beyond it is blank ($): the 0 digit is read from the blank.
+RULE CYCE DIRECT
+P A $ 10000^n | 1 0101 11^m 01
+Q A $ 10000 00000^n | 1 0101 01^m 11
+APPLY CYC n:=n m:=m
+END
+RULE LAP7E DIRECT
+P A $ 10000^n 00000 01 | 1 0101 11^m 01
+Q A $ 10000 00000^n 00000 01 | 1 0101 01^m 11
+APPLY LAP7 n:=n m:=m
+END
+RULE LAP2E DIRECT
+P A $ 10000^n 10000 01 | 1 0101 11^m 01
+Q A $ 10000 00000^n 10000 01 | 1 0101 01^m 11
+APPLY LAP2 n:=n m:=m
+END
