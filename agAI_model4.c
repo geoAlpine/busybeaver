@@ -36,8 +36,17 @@ static long FC[MAXD], *FP[MAXD], FN[MAXD]; static int FT[MAXD]; static int depth
 static const char *nrname[32]; static long nrcnt[32], nrlines[32]; static int nnr; static int nrhit[32];
 static void norule(const char *why) { int f = -1; for (int u = 0; u < nnr; u++) if (!strcmp(nrname[u], why)) f = u; if (f < 0) { f = nnr++; nrname[f] = why; } nrcnt[f]++; nrhit[f] = 1; }
 #define NONE (-1)
-static long sweeps; static int trace, oldq0; static long prerest;
+static long sweeps; static int trace, oldq0; static long prerest, nnorm;
 static Tok NL[MAXT]; static long nNL, nxc, WP[MAXT], nwp; static int nft; static const char *nname;
+/* agAI: H(x) C(-1) C(-1) = (011)^(x+1) concatenates with the next word: H(x) C(-1) C(-1) w(y) = w(y+x+1) */
+static void normT(void) {
+    long o = 0;
+    for (long i = 0; i < nt; i++) {
+        if (i + 3 < nt && T[i].ty == 1 && T[i + 1].ty == 0 && T[i + 1].v == -1 && T[i + 2].ty == 0 && T[i + 2].v == -1 && !(T[i + 3].ty == 0 && T[i + 3].v == -1)) {
+            Tok w = T[i + 3]; w.v += T[i].v + 1; T[o++] = w; i += 3; nnorm++; continue; }
+        T[o++] = T[i]; }
+    nt = o;
+}
 static int model(long a0, long r0, long *k, long m) {
     long c = a0; int J = J_HOME; long v = 0, j = 0, r = r0; np = 0; for (long i = 0; i < m; i++) P[np++] = k[i]; nz = 0; sweeps = 0; depth = 0; memset(nrhit, 0, sizeof nrhit);
     for (;;) {
@@ -193,7 +202,10 @@ static int model(long a0, long r0, long *k, long m) {
         if (c != NONE && nt == 1 && T[0].ty == 2 && T[0].v >= 2 && T[0].v % 2 == 0) {   /* T1(-1,x): the list is E1(x+1) only */
             if (c >= 1) c--; else { unk = "T1(-1,x) with c = 0 at depth 0"; return 0; }
             v = -1; j = T[0].v; J = J_T2; np = 0; nz = 0; continue; }
-        if (c != NONE) {
+        if (c != NONE && T[0].ty == 0 && T[0].v >= 1 && T[0].v % 2) {   /* agAI LTO: the first element odd: two left-end sweeps, c - 2, k1 + 1 */
+            if (c < 2) { unk = "LTO with c < 2"; return 0; }
+            norule("LTO (first element odd)"); c -= 2; T[0].v++; }
+        else if (c != NONE) {
             if (T[0].ty != 0 || T[0].v < 2 || T[0].v % 2) { unk = "LT: first element not even>=2"; return 0; }
             if (T[1].ty == 0 && T[1].v % 2) { unk = "LT: second run odd"; return 0; }
             if (c >= 1) c--; else c = NONE;
@@ -201,12 +213,16 @@ static int model(long a0, long r0, long *k, long m) {
             if (T[0].ty != 0 || T[0].v < 2 || T[0].v % 2) { unk = "bouncer: t1 not C(even>=2)"; return 0; }
             if (T[1].ty != 0 || T[1].v < 0) { unk = "bouncer: t2 not C(>=0)"; return 0; }
             if (T[1].v % 2) { unk = "SWL: second run odd"; return 0; }
-            if (nt < 4 || T[2].ty != 0 || T[2].v < 0 || T[2].v % 2) { unk = "bouncer: t3 not C(even)"; return 0; }
-            c = T[0].v + 4 * T[1].v + 6;
-            if (T[2].v == 0 && T[3].ty == 2 && T[3].v == 0 && nt == 4) { np = 0; v = -1; j = 3; J = J_T1;
+            int t3h = (nt >= 4 && T[2].ty == 1 && T[2].v >= 0 && T[2].v % 2 == 0);   /* agAI: t3 = H(even x): c one less, T = C(x+2) shift(t4) .. */
+            if (!t3h && (nt < 4 || T[2].ty != 0 || T[2].v < 0 || T[2].v % 2)) { unk = "bouncer: t3 not C(even)"; return 0; }
+            if (t3h) norule("bounce with t3 = H");
+            c = T[0].v + 4 * T[1].v + 6 - (t3h ? 1 : 0);
+            if (!t3h && T[2].v == 0 && T[3].ty == 2 && T[3].v == 0 && nt == 4) { np = 0; v = -1; j = 3; J = J_T1;
                 /* T1F, T2F */ if (c < 2) { unk = "single element with c < 2"; return 0; } c -= 2; nout = 1; outk[0] = 4; outr = 0; outa = c; return 1; }
-            if (!(T[3].ty == 0 && T[3].v >= 0)) { unk = "bouncer: t4 not C(>=0)"; return 0; }
-            long nu = 0; U[nu++] = (Tok){0, T[2].v + 2}; U[nu++] = (Tok){0, T[3].v - 1}; for (long i = 4; i < nt; i++) U[nu++] = T[i];
+            if (t3h && T[2].v == 0 && 0) ;
+            if (!(T[3].ty == 0 && T[3].v >= 0) && !(T[3].ty == 1 && T[3].v >= 1)) { unk = "bouncer: t4 not C(>=0) or H(>=1)"; return 0; }
+            if (T[3].ty == 1) norule("bounce with t4 = H");
+            long nu = 0; U[nu++] = (Tok){0, T[2].v + 2}; U[nu++] = (Tok){T[3].ty, T[3].v - 1}; for (long i = 4; i < nt; i++) U[nu++] = T[i];
             memcpy(T, U, nu * sizeof(Tok)); nt = nu;
         }
         if (0) {
@@ -240,6 +256,7 @@ static int model(long a0, long r0, long *k, long m) {
         }
         /* ---- right pass */
         rightpass: ;
+        normT();
         np = 0; long i = 0;
         for (; i < nt; i++) { if (T[i].ty == 0 && T[i].v >= 0 && (T[i].v % 2 == 0 || i < prerest)) P[np++] = T[i].v; else break; }
         prerest = 0;
@@ -276,7 +293,7 @@ static int model(long a0, long r0, long *k, long m) {
             if (i + 1 >= nt) { unk = "H(even) at the end"; return 0; }
             Tok n2 = T[i + 1];
             if (n2.ty == 0 && n2.v == -1) {
-                if (t.v == 0) { unk = "H(0) followed by C(-1)"; return 0; }
+                if (t.v == 0) norule("R0 with x = 0");
                 if (i + 2 >= nt || (T[i + 2].ty == 0 && T[i + 2].v == -1)) { unk = "R0: C(-1) then nothing or C(-1)"; return 0; }
                 v = t.v; j = -1; J = J_Q2; nz = 0; for (long u = i + 2; u < nt; u++) Z[nz++] = T[u]; continue; }
             if ((n2.ty == 0 && n2.v >= 0) || n2.ty == 2) {
@@ -345,6 +362,29 @@ int main(void) {
     long A0 = getenv("HOMEA") ? atol(getenv("HOMEA")) : 0; int nomach = getenv("NOMACHINE") != 0;
     long long MAXST = getenv("MAXSTEPS") ? atoll(getenv("MAXSTEPS")) : 2000000000LL;
     char ureasons[64][64]; long ucount[64]; int nur = 0;
+    long chain = getenv("CHAIN") ? atol(getenv("CHAIN")) : 0;
+    if (chain) {   /* agAI: model-only chains HOME -> HOME (no machine): I' check at every HOME, unknown reasons */
+        long tr = 0, viol = 0, unkc = 0, odds = 0; long maxm = 0;
+        while (fgets(buf, 1 << 20, stdin)) {
+            int n = 0; char *s = buf, *e; long R0 = strtol(s, &e, 10); if (e == s) continue; s = e;
+            for (;;) { long v = strtol(s, &e, 10); if (e == s) break; in[n++] = v; s = e; }
+            long A = A0;
+            for (long it = 0; it < chain; it++) {
+                unk = 0; int ok = model(A, R0, in, n); tr++;
+                if (!ok) { unkc++; int f = -1; for (int u = 0; u < nur; u++) if (!strcmp(ureasons[u], unk)) f = u; if (f < 0 && nur < 64) { f = nur++; strcpy(ureasons[f], unk); ucount[f] = 0; } if (f >= 0) ucount[f]++; break; }
+                int nodd = 0; for (long u = 0; u < nout; u++) if (outk[u] % 2) nodd++;
+                if (nodd) odds++;
+                if (outk[0] % 2 || outk[0] < 2 || nodd > 1) { viol++; if (viol <= 5) { printf("OUTSIDE I' it %ld a=%ld r=%ld k:", it, outa, outr); for (long u = 0; u < nout && u < 30; u++) printf(" %ld", outk[u]); printf("\n"); } }
+                if (getenv("CHAINPRINT0") && outa == 0) { printf("%ld", outr); for (long u = 0; u < nout; u++) printf(" %ld", outk[u]); printf("\n"); }
+                if (nout > MAXT / 2) break;
+                if (nout > maxm) maxm = nout;
+                A = outa; R0 = outr; n = nout; for (long u = 0; u < nout; u++) in[u] = outk[u];
+            }
+        }
+        printf("CHAIN transitions %ld unknown %ld outsideI' %ld homes-with-odd %ld maxdepth %ld maxm %ld\n", tr, unkc, viol, odds, maxdepth, maxm);
+        for (int u = 0; u < nur; u++) printf("  unknown: %-44s %ld\n", ureasons[u], ucount[u]);
+        return 0;
+    }
     while (fgets(buf, 1 << 20, stdin)) {
         int n = 0; char *s = buf, *e; long R0 = strtol(s, &e, 10); if (e == s) continue; s = e;
         for (;;) { long v = strtol(s, &e, 10); if (e == s) break; in[n++] = v; s = e; }
@@ -361,7 +401,7 @@ int main(void) {
         if (eq) { nm++; int any = 0; for (int u = 0; u < nnr; u++) if (nrhit[u]) { nrlines[u]++; any = 1; } if (!any) nmfull++; if (verb) printf("MATCH sweeps %ld: %s", sweeps, buf); }
         else { nmis++; printf("MISMATCH (machine res %d) sweeps %ld: %s  model a=%ld r=%ld k:", res, sweeps, buf, outa, outr); for (long u = 0; u < nout && u < 60; u++) printf(" %ld", outk[u]); printf("\n   machine a=%ld r=%ld k:", ma, mr); for (long u = 0; u < nk && u < 60; u++) printf(" %ld", ks[u]); printf("\n"); }
     }
-    printf("SUMMARY match %ld mismatch %ld unknown %ld   (nest %ld merge %ld q0 %ld maxdepth %ld)\n", nm, nmis, nu, nnest, nmerge, nq0, maxdepth);
+    printf("SUMMARY match %ld mismatch %ld unknown %ld   (nest %ld merge %ld norm %ld maxdepth %ld)\n", nm, nmis, nu, nnest, nmerge, nnorm, maxdepth);
     for (int u = 0; u < nur; u++) printf("  unknown: %-44s %ld\n", ureasons[u], ucount[u]);
     printf("  matches whose every transition has a RULE composition: %ld of %ld\n", nmfull, nm);
     for (int u = 0; u < nnr; u++) printf("  no rule yet: %-40s %ld times, in %ld matched lines\n", nrname[u], nrcnt[u], nrlines[u]);
