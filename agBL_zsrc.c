@@ -36,6 +36,7 @@ static int rq[8], rr[8]; static long rh[8]; static int rp;
 #define PR(i) rr[(rp-(i)+1)&7]
 #define PH(i) rh[(rp-(i)+1)&7]
 static char curname[512]; static int nprint, NPR;
+static long long nU1HG[5], nViol[5], nViolC[5], nNotL_fail[5];
 static long long nb[5], ncmp[5], nunt[5], nltok[5], ncmpfail[5], ninc[5], nuntinc[5], nblank[5];
 /* tokens of Z from p (greedy as AGAD): print and classify membership in C(>=0)* (E1(0)|blank) and in L_tok */
 static long lastone(void){ long l=hi+2; while(l>lo && !tp[l]) l--; return l; }
@@ -107,6 +108,7 @@ static void run(long long T, long h, int q){
           if(unt) for(long u=z; u<=hi+2; u++) if(lw[u]>tLP){ unt=0; break; } }
         char zt[600]; int inC, inL; ztok(z, zt, 560, &inC, &inL);
         if(cmp) ncmp[typ]++; else ncmpfail[typ]++; if(unt) nunt[typ]++; if(inL) nltok[typ]++; if(inC) ninc[typ]++; if(unt&&inC) nuntinc[typ]++; if(!strcmp(zt,"blank")) nblank[typ]++;
+        if(lpDone){ int u1=1; for(long u=z-1;u<=hi+2;u++) if(lw[u]>tLP){ u1=0; break; } int hg=(snclass==1||snclass==2); nU1HG[typ]+= (u1&&hg); if(u1&&hg&&!inL) nViol[typ]++; if(u1&&hg&&!inC){ nViolC[typ]++; if(getenv("PRVIOL")){ char hp[3000]; homeparse(z,hp,2990); printf("VIOL [%s t=%lld] type %d n=%d tD=%lld tLP=%lld Z=%s\n  snap %s\n",curname,t,typ,m+1,tD,tLP,zt,hp); long f2=s2lo; while(!s2[f2]) f2++; long l2=s2hi+2; while(!s2[l2]) l2--; printf("  tLP tape:\n"); tdump(s2,f2,l2,z); } } if(!inL && !(u1&&hg)) nNotL_fail[typ]++; }
         if(lpDone && strcmp(zt,"blank")){ char key[240]; splitkey(z,typ,m+1,key,236); bump2(key); }
         if(getenv("ONLYOTHER") && snclass!=0) ; else if(getenv("ALL") ? nprint<NPR : ((!unt || !inC) && strcmp(zt,"blank") && nprint<NPR)){ nprint++; char hp[2000]; if(haveSnap) homeparse(z,hp,1990); else strcpy(hp,"no snapshot");
           long long mx=0; for(long u=z;u<=hi+2;u++) if(lw[u]>mx) mx=lw[u];
@@ -138,5 +140,6 @@ int main(void){ long long T=atoll(getenv("T")?getenv("T"):"1000000"); NPR=getenv
   else { long h=NT/2; lo=hi=h; strcpy(curname,"blank"); run(T,h,0); }
   const char*nm[]={"b","a1","c1","c2","other"};
   for(int i=0;i<5;i++) if(nb[i]) printf("type %-5s (Pi) births %lld | Z blank %lld | UNT (Z unwritten since end of 1st left pass after last D-record) %lld | Z in C(>=0)*E1(0) %lld | UNT&inC %lld | Z in L_tok %lld\n",nm[i],nb[i],nblank[i],nunt[i],ninc[i],nuntinc[i],nltok[i]);
+  for(int i=0;i<5;i++) if(nb[i]) printf("type %d: U1 (cells >= x+1 unwritten since tLP) and last D-record HOME/G: %lld | of these Z not in L_tok: %lld, Z not in C(>=0)*E1(0)|blank: %lld | Z not in L_tok with U1&HG failing: %lld\n",i,nU1HG[i],nViol[i],nViolC[i],nNotL_fail[i]);
   for(int i=0;i<(1<<14);i++) if(kv2[i].n) printf("SPLIT %lld %s\n",kv2[i].n,kv2[i].key);
   return 0; }
