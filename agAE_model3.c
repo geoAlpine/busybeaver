@@ -32,18 +32,29 @@ static long outk[MAXT], nout, outa, outr;
 enum { J_HOME, J_Q1, J_Q2, J_T1, J_T2, J_Q0, J_R0 };
 #define MAXD 64
 static long FC[MAXD], *FP[MAXD], FN[MAXD]; static int depth; static long maxdepth, nnest, nmerge, nq0;
+/* transitions of the model that are not (yet) a composition of RULEs of agAE_rules.rule: counted per input line */
+static const char *nrname[32]; static long nrcnt[32], nrlines[32]; static int nnr; static int nrhit[32];
+static void norule(const char *why) { int f = -1; for (int u = 0; u < nnr; u++) if (!strcmp(nrname[u], why)) f = u; if (f < 0) { f = nnr++; nrname[f] = why; } nrcnt[f]++; nrhit[f] = 1; }
 #define NONE (-1)
 static long sweeps;
 static int model(long a0, long r0, long *k, long m) {
-    long c = a0; int J = J_HOME; long v = 0, j = 0, r = r0; np = 0; for (long i = 0; i < m; i++) P[np++] = k[i]; nz = 0; sweeps = 0; depth = 0;
+    long c = a0; int J = J_HOME; long v = 0, j = 0, r = r0; np = 0; for (long i = 0; i < m; i++) P[np++] = k[i]; nz = 0; sweeps = 0; depth = 0; memset(nrhit, 0, sizeof nrhit);
     for (;;) {
         if (++sweeps > 2000000) { unk = "too many sweeps"; return 0; }
         if (J == J_Q0) {   /* absorption cycle: two sweeps, Q0(X)|C(y) Z -> Q0(X+2)|C(y-1) Z  or (y = 0) R0(X+2)|Z ; c - 1 */
             nq0++;
-            if (np < 1 || P[np - 1] < 2 || P[np - 1] % 2) { unk = "Q0: element before X not even>=2"; return 0; }
+            if (np < 1 || P[np - 1] % 2) { unk = "Q0: element before X odd"; return 0; }
+            if (P[np - 1] == 0 && np == 1) norule("Q0 with p = 0 the first element");
             if (j % 2) { unk = "Q0: X odd"; return 0; }
+            if (nz == 1 && Z[0].ty == 2 && Z[0].v == 0) {   /* Q0(X)|E1(0) -> T2(p, X+2), c-1 (Q0LE, Q0XE, SW.., LT, RP.., T1R) */
+                if (c == NONE) { unk = "Q0|E1(0) without counter"; return 0; }
+                if (np == 1) norule("Q0|E1(0) with p the first element");
+                if (c >= 1) c--; else if (depth == 0) c = NONE; else { unk = "Q0|E1(0): inner counter dies"; return 0; }
+                v = P[--np]; j += 2; J = J_T2; nz = 0; continue; }
             if (!(nz >= 1 && Z[0].ty == 0 && Z[0].v >= 0)) { unk = "Q0: next not C(>=0)"; return 0; }
             if (c == NONE) { unk = "Q0 without counter"; return 0; }
+            if (np == 1 && Z[0].v == 0) norule("Q0 y=0 with p the first element");
+            if (np == 1 && c == 0) norule("Q0 with p first and c=0");
             if (c >= 1) c--; else if (depth == 0) c = NONE; else { unk = "Q0: inner counter dies"; return 0; }
             j += 2;
             if (Z[0].v >= 1) { Z[0].v--; continue; }
@@ -60,9 +71,10 @@ static int model(long a0, long r0, long *k, long m) {
             nconv = nt - (v >= 0 ? 1 : 0);   /* v itself is converted by the junction rule */
             if (J == J_Q1) { if ((v < 2 && !(v == 0 && !getenv("NOXL0"))) || v % 2 || j % 2 == 0) { unk = "Q1 left pass: v not even>=2 or j even"; return 0; }
                 T[nt++] = (Tok){1, j}; for (long i = 0; i < nz; i++) T[nt++] = Z[i]; }
-            else if (J == J_Q2 && j % 2 && nz >= 2 && Z[0].ty == 1 && Z[0].v == 1) {   /* R0(X)|H(1) Z' : two sweeps [OBSERVED] */
+            else if (J == J_Q2 && getenv("OLDQ2H1") && j % 2 && nz >= 2 && Z[0].ty == 1 && Z[0].v == 1) {   /* R0(X)|H(1) Z' : two sweeps [OBSERVED] */
                 if (c == NONE || c < 2) { unk = "R0H1 with c < 2"; return 0; }
                 if (depth > 0) { unk = "R0H1 inside a nest"; return 0; }
+                norule("Q2(v,j)|H(1) Z (two sweeps)");
                 c -= 2; P[np++] = v; P[np++] = j + 1;
                 if (nz == 2 && Z[1].ty == 2 && Z[1].v == 0) { if (j != -1) { unk = "Q2H1 E1 with j != -1"; return 0; } if (c < 1) { unk = "R0H1 E1 with c < 3"; return 0; } c -= 1; P[np++] = 2; nout = np; memcpy(outk, P, np * sizeof(long)); outr = 0; while (nout > 1 && outk[nout - 1] == 0) { nout--; outr++; } outa = c; return 1; }
                 if (Z[1].ty == 0 && Z[1].v == 0) { v = 2; j = -1; for (long u = 2; u < nz; u++) Z[u - 2] = Z[u]; nz -= 2; continue; }
@@ -70,12 +82,13 @@ static int model(long a0, long r0, long *k, long m) {
             }
             else if (J == J_Q2) { if (j % 2 == 0) { unk = "Q2 with j even"; return 0; }
                 if (nz && Z[0].ty == 0 && Z[0].v >= 0) { T[nt++] = (Tok){0, j + 1}; T[nt++] = (Tok){0, Z[0].v - 1}; for (long i = 1; i < nz; i++) T[nt++] = Z[i]; }
+                else if (nz >= 2 && Z[0].ty == 1 && Z[0].v >= 1) { T[nt++] = (Tok){0, j + 1}; T[nt++] = (Tok){1, Z[0].v - 1}; for (long i = 1; i < nz; i++) T[nt++] = Z[i]; }
                 else if (nz == 1 && Z[0].ty == 2 && Z[0].v == 0) T[nt++] = (Tok){3, j + 2};
                 else if (nz == 1 && Z[0].ty == 3 && Z[0].v >= 1) { T[nt++] = (Tok){0, j + 1}; T[nt++] = (Tok){3, Z[0].v - 1}; }
                 else { if (getenv("DBG") && nz && Z[0].ty == 1) { fprintf(stderr, "DBG Q2H c=%ld v=%ld j=%ld Z:", c, v, j); for (long u = 0; u < nz && u < 6; u++) fprintf(stderr, " %c%ld", "CHEe"[Z[u].ty], Z[u].v); fprintf(stderr, " (nz %ld)\n", nz); }
                 unk = nz && Z[0].ty == 0 ? "Q2 meets C(-1) (nesting)" : nz && Z[0].ty == 1 ? "Q2 meets H" : nz && Z[0].ty == 3 ? "Q2 meets E0" : "Q2 meets E1(x>0)"; return 0; } }
             else if (J == J_T1) { if (j % 2 == 0 || j < 3) { unk = "T1 with x even or < 3"; return 0; } if (v < 0) { unk = "T1 left pass with no element (x != 3 path)"; return 0; } T[nt++] = (Tok){2, j + 1}; }
-            else if (J == J_T2) { if (j % 2 || j < 4) { unk = "T2 with x odd or < 4"; return 0; } if (v < 0) { unk = "T2 left pass with no element"; return 0; } T[nt++] = (Tok){0, j}; T[nt++] = (Tok){2, 0}; }
+            else if (J == J_T2) { if (j % 2 || j < 2) { unk = "T2 with x odd or < 2"; return 0; } if (v < 0) { unk = "T2 left pass with no element"; return 0; } T[nt++] = (Tok){0, j}; T[nt++] = (Tok){2, 0}; }
         }
         (void)npre;
         /* obstruction: converting T[i] (i < nconv, i >= 1; T[0] at the left end) needs run of T[i+1] even.
@@ -101,6 +114,7 @@ static int model(long a0, long r0, long *k, long m) {
         if (nt < 2) { unk = "list too short"; return 0; }
         if (c == 0 && depth > 0) {   /* the inner counter is 0: the inner list merges into the outer element w */
             nmerge++;
+            if (T[0].v < 2 || T[0].v % 2 || T[1].v % 2) norule("MERGE with t1 odd or 0, or t2 odd");
             if (T[0].ty != 0 || T[0].v < 0) { unk = "merge: first inner token not C(>=0)"; return 0; }
             if (nt < 2 || T[1].ty != 0 || T[1].v < 0) { unk = "merge: second inner token not C(>=0)"; return 0; }
             depth--; c = FC[depth]; long X = FP[depth][FN[depth] - 1] + T[0].v;
@@ -142,12 +156,14 @@ static int model(long a0, long r0, long *k, long m) {
                 if (c == NONE) { unk = "nesting without counter"; return 0; }
                 if (i + 2 == nt - 1 && T[i + 2].ty == 2 && T[i + 2].v == 0) {   /* NEST0: only E1(0) after C(-1) [OBSERVED: z = 1, v = 4] */
                     if (t.v != 1 || v != 4) { unk = "NEST0 with z != 1 or v != 4"; return 0; }
+                    norule("NEST0 (only E1(0) after C(-1))");
                     if (c < 3) { unk = "NEST0 with c < 3"; return 0; }
                     FC[depth] = c - 3; FN[depth] = np + 1; FP[depth] = malloc((np + 1) * sizeof(long)); memcpy(FP[depth], P, np * sizeof(long)); FP[depth][np] = v; depth++;
                     if (depth > maxdepth) maxdepth = depth;
                     c = 4; np = 1; P[0] = 2; r = 0; J = J_HOME; continue;
                 }
                 if (!(i + 3 < nt && T[i + 2].ty == 0 && T[i + 2].v >= 0 && T[i + 3].ty == 0 && T[i + 3].v >= 0)) { unk = "nesting: fewer than 2 C tokens after C(-1)"; return 0; }
+                if (T[i + 2].v % 2 || T[i + 3].v % 2 || v < 2) norule("NEST with t1 or t2 odd or v < 2");
                 FC[depth] = c; FN[depth] = np + 1; FP[depth] = malloc((np + 1) * sizeof(long)); memcpy(FP[depth], P, np * sizeof(long)); FP[depth][np] = v; depth++;
                 if (depth > maxdepth) maxdepth = depth;
                 c = t.v + 1;   /* inner counter j = z+2, minus the inner LT */
@@ -167,6 +183,8 @@ static int model(long a0, long r0, long *k, long m) {
             if (i + 1 < nt && T[i + 1].ty == 1 && T[i + 1].v == 0) { unk = "odd run followed by H(0)"; return 0; }
             J = J_Q1; j = t.v + 2; nz = 0; for (long u = i + 1; u < nt; u++) Z[nz++] = T[u]; continue; }
         if (t.ty == 1 && i + 1 < nt && T[i + 1].ty == 0 && T[i + 1].v == -1) { unk = "H followed by C(-1)"; return 0; }
+        if (t.ty == 1 && t.v == 0) { P[np++] = v; j = 0; J = J_Q0; nz = 0; for (long u = i + 1; u < nt; u++) Z[nz++] = T[u]; if (nz == 0) { unk = "H(0) at the end"; return 0; } continue; }
+        if (t.ty == 1 && t.v % 2 == 0) { unk = "right pass meets H(even >= 2)"; return 0; }
         if (t.ty == 1) { J = J_Q2; j = t.v; nz = 0; for (long u = i + 1; u < nt; u++) Z[nz++] = T[u]; if (nz == 0) { unk = "H at the end"; return 0; } continue; }
         if (t.ty == 3 && t.v % 2 == 1 && t.v >= 3 && i == nt - 1) { J = J_T1; j = t.v; nz = 0; continue; }
         if (t.ty == 2 && t.v % 2 == 0 && t.v >= 4 && i == nt - 1) { J = J_T2; j = t.v; nz = 0; continue; }
@@ -207,7 +225,7 @@ static int machine(long A0, long R0, long *in, int n, long long MAXST) {
     return 0;
 }
 int main(void) {
-    static long in[MAXT]; char *buf = malloc(1 << 20); long nm = 0, nmis = 0, nu = 0; int verb = getenv("VERB") != 0;
+    static long in[MAXT]; char *buf = malloc(1 << 20); long nm = 0, nmis = 0, nu = 0, nmfull = 0; int verb = getenv("VERB") != 0;
     long A0 = getenv("HOMEA") ? atol(getenv("HOMEA")) : 0; int nomach = getenv("NOMACHINE") != 0;
     long long MAXST = getenv("MAXSTEPS") ? atoll(getenv("MAXSTEPS")) : 2000000000LL;
     char ureasons[64][64]; long ucount[64]; int nur = 0;
@@ -221,9 +239,11 @@ int main(void) {
         if (nomach) { printf("MODEL a=%ld r=%ld k:", outa, outr); for (long u = 0; u < nout; u++) printf(" %ld", outk[u]); printf("\n"); nm++; continue; }
         int res = machine(A0, R0, in, n, MAXST);
         int eq = res == 1 && ma == outa && mr == outr && nk == nout; for (long u = 0; eq && u < nk; u++) if (ks[u] != outk[u]) eq = 0;
-        if (eq) { nm++; if (verb) printf("MATCH sweeps %ld: %s", sweeps, buf); }
+        if (eq) { nm++; int any = 0; for (int u = 0; u < nnr; u++) if (nrhit[u]) { nrlines[u]++; any = 1; } if (!any) nmfull++; if (verb) printf("MATCH sweeps %ld: %s", sweeps, buf); }
         else { nmis++; printf("MISMATCH (machine res %d) sweeps %ld: %s  model a=%ld r=%ld k:", res, sweeps, buf, outa, outr); for (long u = 0; u < nout && u < 60; u++) printf(" %ld", outk[u]); printf("\n   machine a=%ld r=%ld k:", ma, mr); for (long u = 0; u < nk && u < 60; u++) printf(" %ld", ks[u]); printf("\n"); }
     }
     printf("SUMMARY match %ld mismatch %ld unknown %ld   (nest %ld merge %ld q0 %ld maxdepth %ld)\n", nm, nmis, nu, nnest, nmerge, nq0, maxdepth);
     for (int u = 0; u < nur; u++) printf("  unknown: %-44s %ld\n", ureasons[u], ucount[u]);
+    printf("  matches whose every transition has a RULE composition: %ld of %ld\n", nmfull, nm);
+    for (int u = 0; u < nnr; u++) printf("  no rule yet: %-40s %ld times, in %ld matched lines\n", nrname[u], nrcnt[u], nrlines[u]);
 }

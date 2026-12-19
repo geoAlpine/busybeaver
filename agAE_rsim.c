@@ -140,10 +140,11 @@ int main(int argc, char **argv) {
         if (cur >= 0 && buf[0] == 'P' && buf[1] == ' ' && !R[cur].P.st) { if (!parseform(buf + 2, &R[cur].P)) { R[cur].P.st = '?'; } continue; }
         if (cur >= 0 && buf[0] == 'Q' && buf[1] == ' ' && !R[cur].Q.st) { if (!parseform(buf + 2, &R[cur].Q)) { R[cur].Q.st = '?'; } continue; }
     }
-    { int k = 0; for (int i = 0; i < nr; i++) { if (R[i].P.st == '?' || R[i].Q.st == '?' || !R[i].P.st || !R[i].Q.st) { fprintf(stderr, "skip rule %s\n", R[i].name); skipped++; continue; } R[k++] = R[i]; } nr = k; }
+    { int k = 0; for (int i = 0; i < nr; i++) { if (getenv("NOSHIFT") && (!strncmp(R[i].name, "WR", 2) || !strncmp(R[i].name, "WL", 2))) { continue; }
+        if (R[i].P.st == '?' || R[i].Q.st == '?' || !R[i].P.st || !R[i].Q.st) { fprintf(stderr, "skip rule %s\n", R[i].name); skipped++; continue; } R[k++] = R[i]; } nr = k; }
     /* priority: later rules first (composites are later), but the walks (single-token INDUCTION walks) last */
     static Rule tmp[MAXR]; int nt = 0;
-    for (int i = nr - 1; i >= 0; i--) tmp[nt++] = R[i];
+    if (getenv("TIELATE")) for (int i = nr - 1; i >= 0; i--) tmp[nt++] = R[i]; else for (int i = 0; i < nr; i++) tmp[nt++] = R[i];
     memcpy(R, tmp, nr * sizeof(Rule));
     long NH = getenv("NH") ? atol(getenv("NH")) : 1; long MAXAPP = getenv("MAXAPP") ? atol(getenv("MAXAPP")) : 50000000;
     FILE *evout = getenv("EVOUT") ? fopen(getenv("EVOUT"), "a") : 0;
