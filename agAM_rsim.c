@@ -76,6 +76,19 @@ static long writeside(Tk *k, int n, long pos) { for (int i = 0; i < n; i++) { lo
 static unsigned char *sav; static long savn; static long ua0, ua1, uhead, ulo, uhi; static int ustate;
 static void undo(void) { memcpy(t + ua0, sav, ua1 - ua0); head = uhead; state = ustate; lo = ulo; hi = uhi; }
 static long mstart, mend; static long lastval[3];
+/* agAM: raw clusters (SEGOUT): from the first raw step to the last raw step, consecutive raws separated by <= 1 rule */
+static FILE *segf; static int segon, segrules; static unsigned char *segP, *segQ; static long segPlo, segPhi, segQlo, segQhi, segPh, segQh, segwmin, segwmax, segQwmin, segQwmax; static int segPs, segQs;
+static char segacts[1 << 16], segQacts[1 << 16];
+static void segsnap(unsigned char **buf, long *blo, long *bhi) { long n = hi - lo + 1; *buf = realloc(*buf, n + 16); memcpy(*buf, t + lo, n); *blo = lo; *bhi = hi; }
+static int cellat(unsigned char *b, long blo, long bhi, long x) { return (x < blo || x > bhi) ? 0 : b[x - blo]; }
+static void segclose(void) {
+    if (!segon) return; segon = 0; if (!segf) return;
+    long a = segQwmin, b = segQwmax; if (segPh < a) a = segPh; if (segQh < a) a = segQh; if (segPh > b) b = segPh; if (segQh > b) b = segQh;
+    fprintf(segf, "SEG %s| P %c ", segQacts, 'A' + segPs); for (long x = a; x < segPh; x++) fputc('0' + cellat(segP, segPlo, segPhi, x), segf); fprintf(segf, " | ");
+    for (long x = segPh; x <= b; x++) fputc('0' + cellat(segP, segPlo, segPhi, x), segf);
+    fprintf(segf, " | Q %c ", 'A' + segQs); for (long x = a; x < segQh; x++) fputc('0' + cellat(segQ, segQlo, segQhi, x), segf); fprintf(segf, " | ");
+    for (long x = segQh; x <= b; x++) fputc('0' + cellat(segQ, segQlo, segQhi, x), segf); fprintf(segf, "\n");
+}
 static int matchrule(Rule *r) {
     Form *P = &r->P; if (P->st - 'A' != state) return 0;
     bnd[0] = bnd[1] = bnd[2] = 0;
@@ -157,6 +170,7 @@ int main(int argc, char **argv) {
     static Rule tmp[MAXR]; int nt = 0;
     if (getenv("TIELATE")) for (int i = nr - 1; i >= 0; i--) tmp[nt++] = R[i]; else for (int i = 0; i < nr; i++) tmp[nt++] = R[i];
     memcpy(R, tmp, nr * sizeof(Rule));
+    segf = getenv("SEGOUT") ? fopen(getenv("SEGOUT"), "a") : 0;
     int trp = getenv("TR") != 0; int hasstop = 0; static Rule stopR;
     if (getenv("STOPQ")) { char *sq = strdup(getenv("STOPQ")); if (!parseform(sq, &stopR.P)) { fprintf(stderr, "bad STOPQ\n"); return 1; } hasstop = 1; }
     long NH = getenv("NH") ? atol(getenv("NH")) : 1; long MAXAPP = getenv("MAXAPP") ? atol(getenv("MAXAPP")) : 50000000;
@@ -189,10 +203,13 @@ int main(int argc, char **argv) {
             int bi = step_rules();
             if (bi >= 0) { int i = bi; done = 1; app++;
                 if (trp) printf("APP %s %ld %ld %ld\n", R[i].name, lastval[0], lastval[1], lastval[2]);
+                if (segon) { if (++segrules >= 2) segclose(); else { long l0 = mstart < ua0 ? mstart : ua0, l1 = mend > ua1 ? mend : ua1; if (l0 < segwmin) segwmin = l0; if (l1 - 1 > segwmax) segwmax = l1 - 1; if (head < segwmin) segwmin = head; if (head > segwmax) segwmax = head;
+                    char tmpb[256]; snprintf(tmpb, sizeof tmpb, "APPLY %s %ld %ld %ld;", R[i].name, lastval[0], lastval[1], lastval[2]); strncat(segacts, tmpb, sizeof segacts - strlen(segacts) - 1); } }
                 if (seq) { if (!strcmp(last, R[i].name)) lastc++; else { if (lastc) printf(lastc > 1 ? " %s*%ld" : " %s", last, lastc); strcpy(last, R[i].name); lastc = 1; } }
             }
             if (!done) {
                 /* a raw SEGMENT: raw steps until some rule applies again (or HOME); with EVOUT it is printed as an event rule */
+                if (segf && !segon) { segsnap(&segP, &segPlo, &segPhi); segPh = head; segPs = state; segwmin = segwmax = head; segacts[0] = 0; }
                 long h0 = head; int s0 = state; long tmin = head, tmax = head; long W0 = 400; static unsigned char snap[1024]; memcpy(snap, t + h0 - W0, 2 * W0 + 1);
                 long k = 0; int halted = 0;
                 for (;;) {
@@ -207,6 +224,9 @@ int main(int argc, char **argv) {
                 }
                 if (halted) { printf("HALT line %ld\n", lines); fails++; break; }
                 if (trp) printf("RAW %ld\n", k);
+                if (segf) { if (tmin < segwmin) segwmin = tmin; if (tmax > segwmax) segwmax = tmax; if (head < segwmin) segwmin = head; if (head > segwmax) segwmax = head;
+                    char tmpb[64]; snprintf(tmpb, sizeof tmpb, "STEP %ld;", k); strncat(segacts, tmpb, sizeof segacts - strlen(segacts) - 1);
+                    segon = 1; segrules = 0; segsnap(&segQ, &segQlo, &segQhi); segQh = head; segQs = state; segQwmin = segwmin; segQwmax = segwmax; strcpy(segQacts, segacts); }
                 if (evout && k <= 300) { /* P: state s0, cells [tmin,h0) | [h0,tmax]; Q: state, cells [tmin,head) | [head,tmax] (head may be at tmax+1 or tmin-1) */
                     long a = tmin, b = tmax; if (head < a) a = head; if (head > b + 1) b = head - 1;
                     fprintf(evout, "%c ", 'A' + s0); for (long q = a; q < h0; q++) fputc('0' + snap[q - h0 + W0], evout); fprintf(evout, " | "); for (long q = h0; q <= b; q++) fputc('0' + snap[q - h0 + W0], evout);
@@ -228,7 +248,7 @@ int main(int argc, char **argv) {
                             if (ph) { ok = eq; break; } } }
                     if (!ok) { mism++; printf("MISMATCH line %ld home %ld\n", lines, nh); }
                 }
-                raw = 0; if (nh >= NH) break;
+                segclose(); raw = 0; if (nh >= NH) break;
             }
             if (app > MAXAPP) { printf("MAXAPP line %ld\n", lines); fails++; break; }
         }

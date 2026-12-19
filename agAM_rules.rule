@@ -1128,3 +1128,82 @@ STEP 1
 APPLY RP n:=m+1
 APPLY TR1 p:=p
 END
+# raw clusters seen by agAM_rsim (SEGOUT) on rand 1..1000 and rodd a=0..3, made into rules by agAM_seg2rule.py (concrete windows)
+# seen 10 times
+RULE CL0 DIRECT
+P D 0 1 0 1 | 1 1 1
+Q B 0 | 1 1 0 1 1 0
+STEP 2
+APPLY LW1 n:=1
+STEP 2
+END
+# seen 28 times
+RULE CL1 DIRECT
+P B 0 | 0
+Q A  | 0 1
+STEP 1
+END
+# seen 4 times
+RULE CL2 DIRECT
+P D 1 | 0
+Q A  | 1 0
+STEP 1
+END
+# seen 4 times
+RULE CL3 DIRECT
+P A 1 0 | 1
+Q B  | 1 1 0
+STEP 2
+END
+# seen 17 times
+RULE CL4 DIRECT
+P D 1 0 1 | 1 1 0 0 1 1 1 0
+Q A 0 0 1 0 0 1 1 0 0 | 1 0
+STEP 3
+APPLY WLB0010 n:=1
+STEP 3
+APPLY RWB1 n:=1
+STEP 3
+APPLY YR
+STEP 1
+END
+# seen 17 times
+RULE CL5 DIRECT
+P A 0 1 0 0 0 0 | 1 0
+Q B 0 | 1 1 0 1 1 0 0
+STEP 3
+APPLY SWO p:=0
+STEP 1
+APPLY LW1 n:=1
+STEP 2
+END
+# seen 3 times
+RULE CL6 DIRECT
+P D 1 0 0 1 0 1 0 1 | 0
+Q A 1 0 0 1 1 0 0 | 1 0
+STEP 3
+APPLY RWBO n:=0
+STEP 1
+APPLY YR
+STEP 1
+END
+# seen 1 times
+RULE CL7 DIRECT
+P D 0 1 0 0 1 0 1 | 0
+Q B 0 | 1 1 0 1 1 0 0
+STEP 3
+APPLY RWBO n:=0
+STEP 4
+APPLY SWO p:=0
+STEP 1
+APPLY LW1 n:=1
+STEP 2
+END
+# the one parametric cluster (left walk of B with a 000 before): STEP 1, WLB0010, STEP 1
+RULE CLW DIRECT
+P A 000 100^n | 00
+Q A | 0 110^n 110 1
+STEP 1
+APPLY WLB0010 n:=n+1
+STEP 1
+END
