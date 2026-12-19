@@ -20,7 +20,7 @@ for blk in re.split(r'\n(?=RULE )', lib):
         pl = re.search(r'\nP (.*)', blk).group(1)
         vs = sorted(set(re.findall(r'\^2?([nmp])', pl + re.search(r'\nQ (.*)', blk).group(1))))
         librules.append((m.group(1), pl.split()[0], vs, pl))
-QQ = Q if Q != '-' else 'F 1 1 1 1 0 1 | 0 1 0 1 1 0 1 0 0 1 1 1'
+QQ = Q if Q != '-' else 'F ' + ('$ ' if P.split('|')[0].split()[1:2] == ['$'] else '') + '1 1 1 1 0 1 | 0 1 0 1 1 0 1 0 0 1 1 1' + (' $' if P.strip().endswith('$') else '')
 def run(lines):
     txt = lib + '\nRULE %s DIRECT\nP %s\nQ %s\n' % (name, P, QQ) + '\n'.join(lines + ['STEP 0']) + '\nEND\n'
     open(TMP, 'w').write(txt)

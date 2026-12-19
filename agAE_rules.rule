@@ -920,3 +920,55 @@ P A 1000 | 011 011 01 $
 Q D 1000 1 001 001 0 | $
 STEP 8
 END
+# ---- agent AE, third batch.
+# Q0Lg: the left start at Q0(X) when the next word starts 011 (C(y), y >= 0, or E1(y), y >= 1): it does not read further,
+#   so Q0L and Q0L0 are its special cases;  Q0RE: the right end when the next word is E1(0)  (Q0(X)|E1(y) -> Q0(X+2)|E1(y-1));
+# TR11, T1L1: TR1 and T1L for x = 1 (the record T1(v,1) after Q2(v,-1) | E1(0));
+# E0E: the right pass meets E0(2n) at the end: an EMPTY inner tape with counter 2n+1 right of the junction;
+# EMP: the empty inner tape with counter c >= 3 becomes the inner HOME(c-3, [2], 0) (the window is the last 3 counter blocks);
+# NEST1: NEST when only C(0) E1(0) follow C(-1) and z = 1: the inner record T1(-1,3) with counter 2 (then T1F, T2F).
+RULE Q0Lg DIRECT
+P B 0001 001^2n | 011
+Q A 1 001^2n 001 00 | 1
+STEP 3
+APPLY LB n:=2n
+STEP 3
+APPLY WRD101101 n:=n
+STEP 4
+END
+RULE Q0RE DIRECT
+P A | 011011^n 011011 0 01 $
+Q B 100100^n 100100 1 | 01 $
+STEP 7
+APPLY RWB n:=n
+END
+RULE TR11 DIRECT
+P A 1000 | 011 0 $
+Q D 1000 1 001 | $
+STEP 4
+END
+RULE T1L1 DIRECT
+P D 1 0001 001 | $
+Q A 1 | 011 011 0 $
+STEP 7
+END
+RULE EMP DIRECT
+P D 001 001 001 01 | $
+Q D 01 001 001 0001 0 | $
+STEP 78
+END
+RULE E0E DIRECT
+P A 100 1000 | 011011^n $
+Q D 100 1 1 001^2n 001 01 | $
+APPLY RA n:=n
+STEP 2
+APPLY LW n:=2n
+STEP 7
+APPLY WRD110110 n:=n
+STEP 2
+END
+RULE NEST1 DIRECT
+P A 100 1000 | 011 0111 1 0111 01 $
+Q D 100 1 1 001 001 01 001 001 001 | $
+STEP 57
+END

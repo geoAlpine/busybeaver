@@ -17,7 +17,7 @@
 #define MAXTK 64
 typedef struct { char w[64]; int wl; int c; int var; } Tk;     /* var -1: literal (exponent c as constant count) */
 typedef struct { char st; int nl, nr; Tk L[MAXTK], R[MAXTK]; int ld, rd; } Form;
-typedef struct { char name[64]; Form P, Q; long used; } Rule;
+typedef struct { char name[64]; Form P, Q; long used; int direct; } Rule;
 static Rule R[MAXR]; static int nr;
 static int vid(char ch) { return ch == 'n' ? 0 : ch == 'm' ? 1 : ch == 'p' ? 2 : -1; }
 static int parsetok(const char *s, Tk *t) {
@@ -96,7 +96,7 @@ static int applyrule(Rule *r) {   /* after a successful matchrule (val, mstart, 
 /* choose the matching rule with the largest window (ties: the later rule in the file); apply it */
 static int step_rules(void) {
     int best = -1; long bw = -1; long bv[3], bs = 0, be = 0;
-    for (int i = 0; i < nr; i++) if (matchrule(&R[i])) { long w = mend - mstart; if (w > bw) {
+    for (int i = 0; i < nr; i++) if (matchrule(&R[i])) { long w = 4 * (mend - mstart) + (R[i].P.ld || R[i].P.rd ? 1L << 40 : 0) + 2 * R[i].direct + (getenv("TIEEARLY") ? 0 : 1); if (getenv("TIEEARLY") ? w > bw : w >= bw) {
         /* reject no-op candidates: try apply on a copy is costly; instead require w > 0 and handle no-op after */
         bw = w; best = i; memcpy(bv, val, sizeof bv); bs = mstart; be = mend; } }
     if (best < 0) return -1;
@@ -136,7 +136,7 @@ int main(int argc, char **argv) {
     FILE *fp = fopen(argv[1], "r"); if (!fp) { perror(argv[1]); return 1; }
     char buf[1 << 16]; int cur = -1, skipped = 0;
     while (fgets(buf, sizeof buf, fp)) {
-        if (!strncmp(buf, "RULE ", 5)) { cur = nr; sscanf(buf + 5, "%63s", R[nr].name); R[nr].P.st = 0; R[nr].Q.st = 0; nr++; continue; }
+        if (!strncmp(buf, "RULE ", 5)) { cur = nr; sscanf(buf + 5, "%63s", R[nr].name); R[nr].direct = strstr(buf, "DIRECT") != 0; R[nr].P.st = 0; R[nr].Q.st = 0; nr++; continue; }
         if (cur >= 0 && buf[0] == 'P' && buf[1] == ' ' && !R[cur].P.st) { if (!parseform(buf + 2, &R[cur].P)) { R[cur].P.st = '?'; } continue; }
         if (cur >= 0 && buf[0] == 'Q' && buf[1] == ' ' && !R[cur].Q.st) { if (!parseform(buf + 2, &R[cur].Q)) { R[cur].Q.st = '?'; } continue; }
     }
