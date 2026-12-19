@@ -2,6 +2,8 @@
  * HOME(a, k_1..k_m, r) =  $ 1 (001)^a 01 (001)^k_1 0001 (001)^k_2 0001 ... (001)^k_m 0001 (0001)^r 0  D | $
  * (state D reading the blank just right of the tape).  Model (normal sweep, agY_rules.rule):
  *     a >= 1, every k_i even, k_1 >= 2 (k_i = 0 allowed for i >= 2)   ==>   the next HOME is HOME(a-1, k_1..k_m, r+1).
+ * Also: HOME(0, k_1..k_m, r) -> G = $ 1 (001)^k_1 0001 (001)^k_2 0001 ... (0001)^(r+1) 0 D  (LT with the blank as the
+ * counter's last cells; the a-block and its 01 disappear), checked at the next D right-record.
  * Runs the real machine N steps; at every step with state D on a cell right of the old right end, parses the tape
  * as a HOME (or reports it is not one); for consecutive HOMEs it builds the predicted tape cell by cell and compares.
  *   ./_build/agY_m1home N [VERBOSE]
@@ -11,7 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #define MAXK 100000
-static long ks[MAXK], pks[MAXK]; static int nk, pnk; static long a, r, pa, pr; static int phome = 0;
+static long ks[MAXK], pks[MAXK]; static int nk, pnk; static long a, r, pa, pr; static int phome = 0; static int pzero = 0; static long gmatch = 0, gmism = 0;
 static unsigned char *t; static long lo, hi;
 /* parse tape [first 1 .. head-1]; head must be last1 + 2 */
 static int parse(long p) {
@@ -52,9 +54,15 @@ int main(int c, char **v) {
         int rec = 0; if (p > hi) { hi = p; rec = 1; } if (p < lo) lo = p;
         if (lo < 2 || hi > 2 * span - 2) { printf("OVF\n"); return 0; }
         if (!(rec && st == 3)) continue;
+        if (pzero) {   /* previous HOME had a = 0: expect G = $ 1 (001)^k_1 0001 (001)^k_2 0001 ... (0001)^(r+1) 0 D */
+            pzero = 0; long L1; char *s1 = build(0, pks, pnk, pr + 1, &L1);   /* = 1 01 (001)^k1 ...: drop the leading "1 0" */
+            long f = lo; while (!t[f]) f++; long l = p - 2; int eq = (l - f + 1 == L1 - 2);
+            for (long u = 0; eq && u < L1 - 2; u++) if (t[f + u] != s1[u + 2]) eq = 0;
+            free(s1); if (eq) gmatch++; else { gmism++; printf("G MISMATCH at %lld\n", i); }
+        }
         if (!parse(p)) { nothome++; if (verb > 1) printf("%lld not-a-home\n", i); phome = 0; continue; }
         homes++;
-        if (verb) { printf("%lld HOME a=%ld r=%ld m=%d k:", i, a, r, nk); for (int u = 0; u < nk && u < 40; u++) printf(" %ld", ks[u]); printf(nk > 40 ? " ...\n" : "\n"); }
+        if (verb) { printf("%lld HOME a=%ld r=%ld m=%d k:", i, a, r, nk); for (int u = 0; u < nk && u < 400; u++) printf(" %ld", ks[u]); printf(nk > 400 ? " ...\n" : "\n"); }
         if (phome) {
             int ok = pa >= 1; int ev = 1, sm = 1; for (int u = 0; u < pnk; u++) { if (pks[u] & 1) ev = 0; } if (pks[0] < 2) sm = 0;
             if (!ok) unc_a0++; else if (!ev) unc_odd++; else if (!sm) unc_small++;
@@ -66,8 +74,9 @@ int main(int c, char **v) {
                 if (eq) match++; else { mism++; printf("MISMATCH at %lld\n", i); }
             }
         }
-        phome = 1; pa = a; pr = r; pnk = nk; memcpy(pks, ks, sizeof(long) * nk);
+        phome = 1; pzero = (a == 0); pa = a; pr = r; pnk = nk; memcpy(pks, ks, sizeof(long) * nk);
     }
+    printf("after a=0: next D record is G: match %ld mismatch %ld\n", gmatch, gmism);
     printf("steps %lld homes %ld non-home-records-in-D %ld | transitions: covered %ld match %ld mismatch %ld | uncovered: a=0 %ld, odd k %ld, k_1<2 %ld\n",
            N, homes, nothome, cov, match, mism, unc_a0, unc_odd, unc_small);
 }
