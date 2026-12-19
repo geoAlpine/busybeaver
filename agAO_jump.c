@@ -15,7 +15,7 @@
  * Era boundary = mode A with R = [] (then the whole configuration is L).
  * usage: agAO_rle MACH MAXERAS [MAXMACRO]   prints "E i t sw L: top..bottom" at every era boundary
  *   t = macro steps of the agAL_b4 system (counting each accelerated A step), sw = sweeps (D with L=[] and R!=[]).
- *   env BATCH=1: read L vectors from stdin, print the image of each after one era (MAXMACRO bounds each).
+ *   env BATCH=1: read L vectors from stdin, print the image of each after one era (MAXMACRO bounds the loop iterations of each).
  *   env TRACE=1 also prints sweep starts. env START="x_top .. x_bottom" starts at the era boundary A(L,[]).
  */
 #include <stdio.h>
@@ -52,12 +52,15 @@ static ll tryjump(void){
   }
   if(k==0) return 0;
   static const int cc[4]={0,1,2,2};
-  i128 V=0, p=1; i128 Nmax;
-  for(int i=0;i<k;i++){ V+=(i128)val[i]*p; p*=4; }
-  Nmax=p-V-1;                                    /* p = 4^k */
-  i128 Vi=0; p=1;
+  /* best prefix: for k' digits, N <= 4^k' - V_k' - 1 and N <= (base_i-3)*4^(i+1) - V_(i+1) - 1 for i<k' */
+  i128 Nmax=-1, runmin=(i128)1<<100, Vi=0, p=1; int kbest=0;
   for(int i=0;i<k;i++){ Vi+=(i128)val[i]*p; p*=4; ll base=run[i]+cc[val[i]];
-    i128 lim=(i128)(base-3)*p - Vi - 1; if(lim<Nmax) Nmax=lim; }
+    i128 lim=(i128)(base-3)*p - Vi - 1; if(lim<runmin) runmin=lim;
+    i128 cand=p-Vi-1; if(runmin<cand) cand=runmin;
+    if(cand>Nmax){ Nmax=cand; kbest=i+1; } }
+  if(kbest<k){ k=kbest; /* recompute endblk for the shorter prefix */
+    ll b2=R.n-2; for(int i=0;i<k;i++){ while(R.v[b2]!=1) b2--; endblk=b2; b2--; } }
+  i128 V=0; p=1; for(int i=0;i<k;i++){ V+=(i128)val[i]*p; p*=4; }
   if(Nmax<8) return 0;
   ll N=(ll)Nmax; if((i128)N!=Nmax || N>(1LL<<60)) N=1LL<<60;
   /* new state */
@@ -134,20 +137,24 @@ static int stepm(void){
 }
 static void prL(void){ for(ll i=L.n-1;i>=0;i--) for(ll j=0;j<L.c[i];j++) printf(" %lld",L.v[i]); }
 static void prR(void){ ll run=0; for(ll i=R.n-1;i>=0;i--){ if(R.v[i]==1){ run+=R.c[i]; continue; } for(ll j=0;j<R.c[i];j++){ printf(" %lld.%lld",run,R.v[i]); run=0; } } if(run) printf(" %lld.$",run); }
-static int nojump=0;
+static int nojump=0; static ll maxsep=-1;
 static int batch(ll maxT){ /* stdin: one L vector (top..bottom) per line; prints its image after one era, or HALT/TIMEOUT */
   static char buf[1<<16];
   while(fgets(buf,sizeof buf,stdin)){
     ll tmp[4096]; int nt=0; char *t=strtok(buf," \n"); while(t){ tmp[nt++]=atoll(t); t=strtok(NULL," \n"); }
+    if(getenv("MAXSEP") && maxsep>=0) fprintf(stderr,"maxsep %lld\n",maxsep); maxsep=0;
     L.n=L.tot=0; R.n=R.tot=0; for(int j=nt-1;j>=0;j--) push(&L,tmp[j]); M=0; T=0; ll sw=0; int first=1, done=0;
-    while(T<maxT){
+    ll it=0;
+    while(it++<maxT){
       if(M==0 && R.tot==0 && !first){ printf("sw=%lld L:",sw); prL(); printf("\n"); done=1; break; }
       first=0;
       if(M==3 && L.tot==0 && R.tot){ sw++; if(!nojump) sw+=tryjump(); }
       if(stepm()){ printf("HALT t=%lld\n",T); done=1; break; }
+      if(R.n && top(&R)>maxsep) maxsep=top(&R);
     }
     if(!done) printf("TIMEOUT\n");
   }
+  if(getenv("MAXSEP")) fprintf(stderr,"maxsep %lld\n",maxsep);
   return 0;
 }
 int main(int argc,char**argv){
