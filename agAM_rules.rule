@@ -1,0 +1,1130 @@
+# agAI_rules.rule (agent AI, 2026-12-19): agAE_rules.rule (RULES OK 104) unchanged, then the rules of agent AI at the end (see AGAI_2026-12-19.md).
+# agAD_rules.rule (agent AD, 2026-12-19): agAA_rules.rule (agents Y and AA) unchanged, then the rules of agent AD at the end.
+# Lines up to HE are agent Y's agY_rules.rule (the normal sweep, RULES OK 13), copied unchanged.
+# After them: the REORGANISATION after HOME(0,k,r) (agent AA; see AGAA_2026-12-19.md).
+SPEC 1RB0LC_1LA0RD_1LB1LF_0LA0RE_1RD0RA_1LD---
+# ---- walks
+# RA: A walks right over pairs 011011, writing 100100 (A0 1RB, B1 0RD, D1 0RE, E0 1RD, D1 0RE, E1 0RA)
+RULE RA INDUCTION n
+P A | 011011^n 0
+Q A 100100^n | 0
+BASE
+INDSTEP
+STEP 6
+APPLY RA
+END
+# LW: A walks left over 100 blocks, writing 111 0 (A1 0LC, C0 1LB, B0 1LA)
+RULE LW INDUCTION n
+P A 100^n | 1
+Q A | 1 110^n
+BASE
+INDSTEP
+STEP 3
+APPLY LW
+END
+# LW0, LW1: the same walk with fixed left context (so that the checker's canonical forms agree)
+RULE LW0 INDUCTION n
+P A 000 100^n | 1
+Q A 000 | 1 110^n
+BASE
+INDSTEP
+STEP 3
+APPLY LW0
+END
+RULE LW1 INDUCTION n
+P A 010 100^n | 1
+Q A 010 | 1 110^n
+BASE
+INDSTEP
+STEP 3
+APPLY LW1
+END
+# RWB: B walks right over pairs 110110, writing 001001 (B1 0RD, D1 0RE, E0 1RD, D1 0RE, E1 0RA, A0 1RB)
+RULE RWB INDUCTION n
+P B | 110110^n
+Q B 001001^n |
+BASE
+INDSTEP
+STEP 6
+APPLY RWB
+END
+# LB: B walks left over 001 blocks, writing 0101 (B0 1LA, A1 0LC, C0 1LB)
+RULE LB INDUCTION n
+P B 001^n | 0
+Q B | 0 101^n
+BASE
+INDSTEP
+STEP 3
+APPLY LB
+END
+# ---- the sweep
+# HS: start at HOME (D on the blank right of the tape): the last 0001 is consumed
+RULE HS DIRECT
+P D 0001 0 | $
+Q A | 0011 01 $
+STEP 7
+END
+# Z0: zero segments 0001 at the right end
+RULE Z0 INDUCTION n
+P A 0001^n | 0011
+Q A | 0011 0111^n
+BASE
+INDSTEP
+STEP 6
+APPLY Z0
+END
+# SW: one segment (001)^(n+1) (n+1 >= 1) left of the head, the converted previous segment (011)^(2m) right of it:
+#     the segment is converted to (011)^(n+1) 0011 and the previous separator 0011 becomes 0111 (00 -> 01)
+RULE SW DIRECT
+P A 0001 001^n 001 | 011011^m 00
+Q A | 011^n 011 0011 011011^m 01
+APPLY RA n:=m
+STEP 2
+APPLY LW n:=2m
+STEP 4
+APPLY LW0 n:=n
+STEP 3
+END
+# SZ: a zero segment 0001 in the middle (left of it the last 1 of a segment or of a separator)
+RULE SZ DIRECT
+P A 1 0001 | 011011^m 00
+Q A 1 | 0011 011011^m 01
+APPLY RA n:=m
+STEP 2
+APPLY LW n:=2m
+STEP 4
+END
+# LT: the first segment (001)^(2n+2) after the left counter's 01 (the 01 here is the last 01 of (001)^a 01, a >= 1):
+#     the counter loses one 001 block (its last cell pair 01 joins the converted part)
+RULE LT DIRECT
+P A 0101 001001^n 001001 | 011011^m 00
+Q A | 011011^n 011011 0111 011011^m 01
+APPLY RA n:=m
+STEP 2
+APPLY LW n:=2m
+STEP 4
+APPLY LW1 n:=2n+1
+STEP 5
+STEP 3
+APPLY RWB n:=n
+APPLY LB n:=2n
+STEP 7
+END
+# RP: the pass back to the right: a converted segment (011)^(2n) 0111 becomes (100)^(2n) 1000
+RULE RP INDUCTION n
+P A | 011011^n 0111
+Q A 100100^n 1000 |
+BASE
+STEP 4
+INDSTEP
+STEP 6
+APPLY RP
+END
+# HE: the right end: back to HOME
+RULE HE DIRECT
+P A | 01 $
+Q D 10 | $
+STEP 2
+END
+# ======================================================================================================
+# agent AA: the reorganisation.
+# RWBO: B walks right over an ODD number of 110 blocks, ending in state D
+RULE RWBO INDUCTION n
+P B | 110110^n 110
+Q D 001001^n 001 |
+BASE
+STEP 3
+INDSTEP
+STEP 6
+APPLY RWBO
+END
+# LWD: A walks left over the whole counter to the blank left end ((001)^n 00 = 00 (100)^n)
+RULE LWD INDUCTION n
+P A $ 001^n 00 | 1
+Q A $ | 1 110^n
+BASE
+INDSTEP
+STEP 3
+APPLY LWD
+END
+# ---- the BOUNCER.  beta(c) = $ 1 (001)^c D | 011 ... (c = 2n+1 odd; written $ (001)^(2n+2), the same tape since $ is blank).  One cycle: 3 bounces at the blank left end,
+# the counter grows by 4 and one 011 of the complemented segment to the right is used up.
+RULE BC DIRECT
+P D $ 001^2n 001 001 | 011
+Q D $ 001^2n 001 001 001 001 001 001 |
+STEP 1
+APPLY LWD n:=2n+1
+STEP 4
+APPLY RWB n:=n+1
+STEP 1
+APPLY LWD n:=2n+2
+STEP 4
+APPLY RWBO n:=n+1
+STEP 2
+APPLY LWD n:=2n+4
+STEP 4
+APPLY RWBO n:=n+2
+END
+# ---- BS: the bouncer starts.  After the left sweep of G the head is at the blank left end:
+#   W0 = $ A | (011)^(2n+2) 0011 ...   (the first segment k_1 = 2n+2, its separator 0011)   ->   beta(2n+5)
+RULE BS DIRECT
+P A $ | 011011^n 011011 0011
+Q D $ 001^2n 001 001 001 001 001 001 |
+APPLY RA n:=n+1
+STEP 2
+APPLY LWD n:=2n+2
+STEP 4
+APPLY RWBO n:=n+1
+STEP 2
+APPLY LWD n:=2n+4
+STEP 4
+APPLY RWBO n:=n+2
+END
+# RA1: RA followed by a 1 instead of a 0
+RULE RA1 INDUCTION n
+P A | 011011^n 1
+Q A 100100^n | 1
+BASE
+INDSTEP
+STEP 6
+APPLY RA1
+END
+# RAo: A walks right over an ODD number of 011 blocks, ending in state E
+RULE RAo INDUCTION n
+P A | 011 011011^n 0
+Q E 100 100100^n | 0
+BASE
+STEP 3
+INDSTEP
+STEP 6
+APPLY RAo
+END
+# RWB1: RWB followed by a 1 (the same walk; the 1 only fixes the checker's canonical form)
+RULE RWB1 INDUCTION n
+P B | 110110^n 1
+Q B 001001^n | 1
+BASE
+INDSTEP
+STEP 6
+APPLY RWB1
+END
+# RA01: RA followed by 0 1 (the same walk; the 1 only fixes the checker's canonical form)
+RULE RA01 INDUCTION n
+P A | 011011^n 0 1
+Q A 100100^n | 0 1
+BASE
+INDSTEP
+STEP 6
+APPLY RA01
+END
+# ---- the PARTIAL SWEEPS (after the bouncer).  Records (D at the junction between the restored list and the rest Z):
+#   X(w) = ... (001)^w 1001 D | Z          Y(w) = ... (001)^w 0001 001 D | Z
+# YL: the left start at a Y record: the started element 001 and its separator are complemented
+RULE YL DIRECT
+P D 1 0001 001^2p 001 | 0
+Q A 1 | 011011^p 011011 0 0
+STEP 1
+APPLY LW0 n:=2p+1
+STEP 3
+END
+# YR: the right end of the sweep that started at a Y record: RP has restored the junction element, the extra 1
+#     (written by SW's 00 -> 01) is next.  Result: an X record.
+RULE YR DIRECT
+P A 100 1000 | 1
+Q D 1001 1001 |
+STEP 7
+END
+# XL: the left start at a record Q1(v,j) = ... 0001 (001)^v 1 (001)^j D | Z  (v = 2n+2, j = 2p+1): v and j are complemented;
+#     the head ends SW-ready left of the junction element
+RULE XL DIRECT
+P D 1 0001 001001^n 001001 1 001^2p 001 | 0
+Q A 1 | 011011^n 011011 0011 011^2p 011 00
+STEP 1
+APPLY LW n:=2p+1
+STEP 4
+APPLY LW0 n:=2n+1
+STEP 3
+END
+# XR: the right end of the sweep that started at Q1(v,j) (after RP over the element v): the record Q2(v,j) = ... (001)^v 0001 (001)^j D | Z
+RULE XR DIRECT
+P A 1000 | 011 011011^p 00
+Q D 1000 1 001001^p 001 | 0
+APPLY RAo n:=p
+STEP 1
+END
+# YR2: the right end of the sweep that started at a Y-type record when the element taken from the rest is
+#      y = 2m+2 >= 2 (after SW the rest starts (011)^(2m+1) 0111): a record Q1 = ... (001)^v 1 (001)^(y+1) D
+RULE YR2 DIRECT
+P A 100 1000 | 011 011011^m 0111
+Q D 100 1 1 001001^m 001 001 001 |
+APPLY RA1 n:=m+1
+APPLY LW0 n:=2m+2
+STEP 4
+APPLY RWBO n:=m+1
+END
+# XL1: the whole sweep from a record Q1(v,j) whose element v is the FIRST element (right of the counter's 01):
+#      the counter loses one 001 block (c >= 1), the record becomes Q2(v,j)
+RULE XL1 DIRECT
+P D 001 01 001001^n 001001 1 001^2p 001 | 0
+Q D 01 001001^n 001001 0001 001^2p 001 | 0
+STEP 1
+APPLY LW n:=2p+1
+STEP 4
+APPLY LW1 n:=2n+1
+STEP 8
+APPLY RWB n:=n
+APPLY LB n:=2n+2
+STEP 2
+APPLY RWB1 n:=n+1
+STEP 4
+APPLY RWBO n:=p
+END
+# ---- BE2: the bouncer meets the separator 0111 of the segment it was eating; the next segment is y3 = 2m+2 >= 2.
+RULE BE2 DIRECT
+P D $ 001^2n 001 001 | 0111 011 011 011011^m 0111 011
+Q A $ 001^2n 001 001 001 001 001 01 001001^m 001001 001001 000 |
+STEP 1
+APPLY LWD n:=2n+1
+STEP 4
+APPLY RWB n:=n+1
+STEP 1
+APPLY LWD n:=2n+2
+STEP 4
+APPLY RWBO n:=n+1
+STEP 2
+APPLY LWD n:=2n+4
+STEP 4
+APPLY RWBO n:=n+2
+STEP 4
+APPLY RA1 n:=m+1
+APPLY LW n:=2m+3
+STEP 2
+APPLY RWB n:=m+2
+APPLY LB n:=2m+4
+STEP 2
+APPLY RWB1 n:=m+2
+STEP 3
+END
+# ---- BE0: as BE2 when the next segment is y3 = 0 (its complement is 0111): y3 is restored as (001)^2 000
+RULE BE0 DIRECT
+P D $ 001^2n 001 001 | 0111 0111 011
+Q A $ 001^2n 001 001 001 001 001 01 001001 000 |
+STEP 1
+APPLY LWD n:=2n+1
+STEP 4
+APPLY RWB n:=n+1
+STEP 1
+APPLY LWD n:=2n+2
+STEP 4
+APPLY RWBO n:=n+1
+STEP 2
+APPLY LWD n:=2n+4
+STEP 4
+APPLY RWBO n:=n+2
+STEP 4
+APPLY LW n:=1
+STEP 2
+APPLY RWB n:=1
+APPLY LB n:=2
+STEP 2
+APPLY RWB1 n:=1
+STEP 3
+END
+# ---- the END MARKER.  The rest Z is "010 $" when every element has been taken.
+# TR1: the right end of the sweep that started at Q2(v,j) with Z = 010 $: SW turned the 00 into 01, so the element j
+#      reads (011)^(j+2) 0 $ (j = 2p+1).  Result: the record T1 = ... (001)^v 0001 (001)^(j+2) D | $
+RULE TR1 DIRECT
+P A 1000 | 011 011011^p 011011 0 $
+Q D 1000 1 001001^p 001001 001 | $
+APPLY RAo n:=p+1
+STEP 1
+END
+# T1L: the left start at T1 (the last element has 2p+3 blocks)
+RULE T1L DIRECT
+P D 1 0001 001^2p 001 001 001 | $
+Q A 1 | 011011^p 011011 011011 0 $
+STEP 1
+APPLY LW0 n:=2p+3
+STEP 3
+END
+# T1R: the right end of the sweep from T1 (SW wrote 01 after the last element): the record T2 = ... (001)^(2p+4) 0 D | $
+RULE T1R DIRECT
+P A 1000 | 011011^p 011011 011011 01 $
+Q D 1000 1 001001^p 001001 001001 0 | $
+APPLY RA01 n:=p+2
+STEP 2
+END
+# T2L: the left start at T2 = ... 1 0001 (001)^(2p+4) 0 D | $
+RULE T2L DIRECT
+P D 1 0001 001^2p 001 001 001 001 0 | $
+Q A 1 | 011011^p 011011 011011 0011 01 $
+STEP 7
+APPLY LW0 n:=2p+3
+STEP 3
+END
+# ---- BE0t: as BE0 when the rest after y3 = 0 is the end marker (N = 3): the record T1 with a single element
+RULE BE0t DIRECT
+P D $ 001^2n 001 001 | 0111 0111 010 $
+Q D $ 001^2n 001 001 001 001 001 01 001 001 001 | $
+STEP 1
+APPLY LWD n:=2n+1
+STEP 4
+APPLY RWB n:=n+1
+STEP 1
+APPLY LWD n:=2n+2
+STEP 4
+APPLY RWBO n:=n+1
+STEP 2
+APPLY LWD n:=2n+4
+STEP 4
+APPLY RWBO n:=n+2
+STEP 4
+APPLY LW n:=1
+STEP 2
+APPLY RWB n:=1
+APPLY LB n:=2
+STEP 2
+APPLY RWB n:=1
+STEP 3
+END
+# T1F: the sweep at T1 when its element (3 blocks) is the only element (N = 3): the counter loses one block
+RULE T1F DIRECT
+P D 001 01 001 001 001 | $
+Q D 01 001 001 001 001 0 | $
+STEP 51
+END
+# T2F: the sweep at T2 when its element is the only element: HOME(c-1, [4], 0)
+RULE T2F DIRECT
+P D 001 01 001 001 001 001 0 | $
+Q D 01 001 001 001 001 0001 0 | $
+STEP 61
+END
+# ---- SWL: SW on the first segment k_1 = 2n+2 of G, whose left is the blank end ($ 1 = $ 0001): gives W0 (the P of BS)
+RULE SWL DIRECT
+P A $ 1 001^2n 001 001 | 011011^m 00
+Q A $ | 011011^n 011011 0011 011011^m 01
+APPLY SW n:=2n+1
+END
+# ---- the counter at 0 (the start of the EXHAUSTED case): with the counter gone the left end is "$ 1 01" = "$ 0101",
+# and the same rules apply (the blank end supplies the 0s); the counter's 01 disappears and a G-like tape remains.
+RULE LT0 DIRECT
+P A $ 1 01 001001^n 001001 | 011011^m 00
+Q A $ | 011011^n 011011 0111 011011^m 01
+APPLY LT n:=n
+END
+RULE XL10 DIRECT
+P D $ 1 01 001001^n 001001 1 001^2p 001 | 0
+Q D $ 001^2n 001 001 001 0 001^2p 001 001 | 0
+APPLY XL1 n:=n p:=p
+END
+# ======================================================================================================
+# agent AD (2026-12-19): parity obstructions, the odd-segment sweep, the termination of a reorganisation round.
+# SWO: the left pass (A walking right inside SW, i.e. RA) meets an ODD complemented run (011)^(2p+1) followed by the
+#      separator 0011 written by the previous SW: the head turns as D; the tape left of the turn reads 1 (001)^(2p+1),
+#      i.e. a Q1 record ... (001)^v 1 (001)^(2p+1) D | 011 ...   (an odd element creates a junction)
+RULE SWO DIRECT
+P A | 011 011011^p 0
+Q D 1 001 001001^p |
+APPLY RAo n:=p
+STEP 1
+END
+# ODD: the left pass meets an ODD element (2p+1 blocks) whose right neighbour is even (2m): SW converts it, then SWO turns.
+#      The separator 0001 left of the odd element becomes the junction cell 1:  a Q1 record (001)^v 1 (001)^(2p+1) D | C(2m+1) ...
+#      (this is the start of the odd-segment sweep HOME(a, .., k_(i-1), k_i odd, k_(i+1), ..) -> Q1(k_(i-1), k_i) | C(k_(i+1)+1) ..)
+RULE ODD DIRECT
+P A 0001 001^2p 001 | 011011^m 00
+Q D 1 001 001001^p | 011 011011^m 01
+APPLY SW n:=2p m:=m
+APPLY SWO p:=p
+END
+# YLSW: the left start at a Q2 record followed by SW on its element v (n+1 blocks): the junction DISSOLVES.
+#      ... 0001 (001)^v 0001 (001)^j D | Z   (j = 2p+1)   ->   A | (011)^v 0011 (011)^(j+1) 01 Z'
+#      where Z = 0 Z'.  If Z = C(z) Z'' = (011)^z 0111 Z'', the right part reads C(v) C(j+1) C(z-1) Z'' (after the next SW
+#      turns v's 0011 into 0111): the pending element takes one 011 from the next element.
+RULE YLSW DIRECT
+P D 0001 001^n 001 0001 001^2p 001 | 0
+Q A | 011^n 011 0011 011011^p 011011 01
+APPLY YL p:=p
+APPLY SW n:=n m:=p+1
+END
+# RS2: a reorganisation round RESTARTS from a counterless Q2 record whose element v = 2n+2 is the first element
+#      (the counter died, LT0/XL10): YL, SW (= SWL), BS.  The bouncer then eats the j+1 = 2p+2 blocks with BC.
+RULE RS2 DIRECT
+P D $ 1 001^2n 001 001 0001 001^2p 001 | 0
+Q D $ 001^2n 001 001 001 001 001 001 | 011011^p 011011 01
+APPLY YL p:=p
+APPLY SW n:=2n+1 m:=p+1
+APPLY BS n:=n
+END
+# ======================================================================================================
+# agent AE (2026-12-19): NESTING and ABSORPTION (see AGAE_2026-12-19.md).  First the shift rules (walks) generated by
+# agAE_shift.c (every state S and word w of length <= 6 with S|w -> w' S| or S w|c -> S|c w'); they are lemmas used by
+# the proofs below (the proofs were found by agAE_prove.py, a proof search that only proposes lines to rule_check).
+RULE WRE01 INDUCTION n
+P E | 01^n
+Q E 10^n |
+BASE
+INDSTEP
+STEP 2
+APPLY WRE01
+END
+RULE WRD10 INDUCTION n
+P D | 10^n
+Q D 01^n |
+BASE
+INDSTEP
+STEP 2
+APPLY WRD10
+END
+RULE WLB0010 INDUCTION n
+P B 001^n | 0
+Q B | 0 101^n
+BASE
+INDSTEP
+STEP 3
+APPLY WLB0010
+END
+RULE WLC0100 INDUCTION n
+P C 010^n | 0
+Q C | 0 011^n
+BASE
+INDSTEP
+STEP 3
+APPLY WLC0100
+END
+RULE WLA1001 INDUCTION n
+P A 100^n | 1
+Q A | 1 110^n
+BASE
+INDSTEP
+STEP 3
+APPLY WLA1001
+END
+RULE WLA00011 INDUCTION n
+P A 0001^n | 1
+Q A | 1 1110^n
+BASE
+INDSTEP
+STEP 6
+APPLY WLA00011
+END
+RULE WLD00100 INDUCTION n
+P D 0010^n | 0
+Q D | 0 1101^n
+BASE
+INDSTEP
+STEP 6
+APPLY WLD00100
+END
+RULE WLD00110 INDUCTION n
+P D 0011^n | 0
+Q D | 0 1100^n
+BASE
+INDSTEP
+STEP 4
+APPLY WLD00110
+END
+RULE WLF01000 INDUCTION n
+P F 0100^n | 0
+Q F | 0 1011^n
+BASE
+INDSTEP
+STEP 6
+APPLY WLF01000
+END
+RULE WLA01011 INDUCTION n
+P A 0101^n | 1
+Q A | 1 1100^n
+BASE
+INDSTEP
+STEP 16
+APPLY WLA01011
+END
+RULE WRE0101 INDUCTION n
+P E | 0101^n
+Q E 1010^n |
+BASE
+INDSTEP
+STEP 4
+APPLY WRE0101
+END
+RULE WLF01100 INDUCTION n
+P F 0110^n | 0
+Q F | 0 1001^n
+BASE
+INDSTEP
+STEP 4
+APPLY WLF01100
+END
+RULE WRA0111 INDUCTION n
+P A | 0111^n
+Q A 1000^n |
+BASE
+INDSTEP
+STEP 4
+APPLY WRA0111
+END
+RULE WLC10001 INDUCTION n
+P C 1000^n | 1
+Q C | 1 0111^n
+BASE
+INDSTEP
+STEP 6
+APPLY WLC10001
+END
+RULE WLA10011 INDUCTION n
+P A 1001^n | 1
+Q A | 1 0110^n
+BASE
+INDSTEP
+STEP 4
+APPLY WLA10011
+END
+RULE WRD1010 INDUCTION n
+P D | 1010^n
+Q D 0101^n |
+BASE
+INDSTEP
+STEP 4
+APPLY WRD1010
+END
+RULE WLB10110 INDUCTION n
+P B 1011^n | 0
+Q B | 0 1001^n
+BASE
+INDSTEP
+STEP 8
+APPLY WLB10110
+END
+RULE WRE1011 INDUCTION n
+P E | 1011^n
+Q E 0100^n |
+BASE
+INDSTEP
+STEP 4
+APPLY WRE1011
+END
+RULE WLC11001 INDUCTION n
+P C 1100^n | 1
+Q C | 1 0011^n
+BASE
+INDSTEP
+STEP 4
+APPLY WLC11001
+END
+RULE WLA11011 INDUCTION n
+P A 1101^n | 1
+Q A | 1 1100^n
+BASE
+INDSTEP
+STEP 8
+APPLY WLA11011
+END
+RULE WRD1101 INDUCTION n
+P D | 1101^n
+Q D 0010^n |
+BASE
+INDSTEP
+STEP 4
+APPLY WRD1101
+END
+RULE WRB1110 INDUCTION n
+P B | 1110^n
+Q B 0001^n |
+BASE
+INDSTEP
+STEP 4
+APPLY WRB1110
+END
+RULE WLC11101 INDUCTION n
+P C 1110^n | 1
+Q C | 1 0110^n
+BASE
+INDSTEP
+STEP 8
+APPLY WLC11101
+END
+RULE WLB0010010 INDUCTION n
+P B 001001^n | 0
+Q B | 0 101101^n
+BASE
+INDSTEP
+STEP 6
+APPLY WLB0010010
+END
+RULE WLC0100100 INDUCTION n
+P C 010010^n | 0
+Q C | 0 011011^n
+BASE
+INDSTEP
+STEP 6
+APPLY WLC0100100
+END
+RULE WRE010101 INDUCTION n
+P E | 010101^n
+Q E 101010^n |
+BASE
+INDSTEP
+STEP 6
+APPLY WRE010101
+END
+RULE WRA011011 INDUCTION n
+P A | 011011^n
+Q A 100100^n |
+BASE
+INDSTEP
+STEP 6
+APPLY WRA011011
+END
+RULE WRE011011 INDUCTION n
+P E | 011011^n
+Q E 100100^n |
+BASE
+INDSTEP
+STEP 6
+APPLY WRE011011
+END
+RULE WLA1001001 INDUCTION n
+P A 100100^n | 1
+Q A | 1 110110^n
+BASE
+INDSTEP
+STEP 6
+APPLY WLA1001001
+END
+RULE WRD101010 INDUCTION n
+P D | 101010^n
+Q D 010101^n |
+BASE
+INDSTEP
+STEP 6
+APPLY WRD101010
+END
+RULE WRD101101 INDUCTION n
+P D | 101101^n
+Q D 010010^n |
+BASE
+INDSTEP
+STEP 6
+APPLY WRD101101
+END
+RULE WRE101101 INDUCTION n
+P E | 101101^n
+Q E 010010^n |
+BASE
+INDSTEP
+STEP 6
+APPLY WRE101101
+END
+RULE WRB110110 INDUCTION n
+P B | 110110^n
+Q B 001001^n |
+BASE
+INDSTEP
+STEP 6
+APPLY WRB110110
+END
+RULE WRD110110 INDUCTION n
+P D | 110110^n
+Q D 001001^n |
+BASE
+INDSTEP
+STEP 6
+APPLY WRD110110
+END
+# NEST: the right pass restores v, then C(z) (z = 2m+1 odd) followed by C(-1) = "1": D does not turn; the cells right of
+#   the junction become an INNER COUNTER (001)^(z+1) 01 and the next two words C(2n), C(2p) an inner record Q1(2n+2, 2p+1).
+#   ... (001)^v 1000 | C(2m+1) 1 C(2n) C(2p)  ->  ... (001)^v 1 (001)^(2m+2) 01 (001)^(2n+2) 1 (001)^(2p+1) D |
+RULE NEST DIRECT
+P A 100 1000 | 011 011011^m 0111 1 011011^n 0111 011011^p 0111
+Q D 100 1 1 001^2m 001 001 01 001^2n 001 001 1 001^2p 001 |
+STEP 6
+APPLY RA1 n:=m
+APPLY LW n:=2m+2
+STEP 13
+APPLY WRD110110 n:=m
+STEP 4
+APPLY RA1 n:=n
+APPLY LW1 n:=2n+1
+STEP 8
+APPLY RWB n:=n
+APPLY LB n:=2n+2
+STEP 9
+APPLY WRD101101 n:=n
+STEP 2
+APPLY RA1 n:=p
+APPLY LW0 n:=2p
+STEP 7
+APPLY WRD110110 n:=p
+END
+# MERGE: the left pass of the inner tape reaches the inner counter when it is 0 ("1 01" right of the outer element w):
+#   (001)^w 1 01 (001)^(2n+2) | (011)^(2m) 00  ->  (001)^(w+2n+2) B | (011)^(2m+1) 01     (the record Q0(w+t1) | C(t2+1))
+# Q0L, Q0L0: the left start at the B-turn of Q0(X) | C(y): X = 2n becomes the record Q1(p, X+1), y -> y-1 (Q0L0: y = 0)
+# Q0X: the next left start (XL with an A-turn), p = 2p+2;  Q0X1: the same when p is the first element (counter - 1)
+# Q0R: the right end: Q0(X+2) | C(y-1) (B-turn);  Q0R0: the right end when y was 0: R0(X+2) = Q2(X+2,-1) (D-turn)
+# R0L: the left start at Q2(v,-1) (YLSW for j = -1);  XL0: XL for v = 0;  YLSZ: YLSW for v = 0
+RULE MERGE DIRECT
+P A 001 1 01 001001^n 001001 | 011011^m 00
+Q B 001 001001^n 001001 | 011 011011^m 01
+STEP 1
+APPLY RWB n:=m
+APPLY LB n:=2m
+STEP 9
+APPLY WLC0100 n:=2n
+STEP 3
+APPLY WRE011011 n:=n
+STEP 4
+END
+RULE Q0L DIRECT
+P B 0001 001^2n | 011 011^m 0111
+Q A 1 001^2n 001 00 | 1 011^m 0111
+STEP 3
+APPLY LB n:=2n
+STEP 3
+APPLY WRD101101 n:=n
+STEP 4
+END
+RULE Q0L0 DIRECT
+P B 0001 001^2n | 0111
+Q A 1 001^2n 001 00 | 11
+STEP 3
+APPLY LB n:=2n
+STEP 3
+APPLY WRD101101 n:=n
+STEP 4
+END
+RULE Q0X DIRECT
+P A 1 0001 001001^p 001001 1 001^2n 001 00 | 1
+Q A 1 | 011011^p 011011 0011 011^2n 011 011 0
+STEP 6
+APPLY LW n:=2n
+STEP 9
+APPLY LB n:=2p
+STEP 1
+END
+RULE Q0X1 DIRECT
+P A 001 01 001001^p 001001 1 001^2n 001 00 | 1 011
+Q B 01 001001^p 001001 0001 001^2n 001 001 | 011
+STEP 6
+APPLY LW n:=2n
+STEP 8
+APPLY WLC0100 n:=2p
+STEP 3
+APPLY WRE011011 n:=p
+STEP 8
+APPLY LW n:=2p
+STEP 7
+APPLY WRD110110 n:=p
+STEP 7
+APPLY RWB n:=n+1
+END
+RULE Q0R DIRECT
+P A | 011011^n 011011 0 011
+Q B 100100^n 100100 1 | 011
+STEP 7
+APPLY RWB n:=n
+END
+RULE Q0R0 DIRECT
+P A | 011011^n 011011 0 1 0
+Q D 100100^n 100100 1 0 | 0
+STEP 8
+APPLY WRD101101 n:=n
+END
+RULE R0L DIRECT
+P D 0001 001^n 001 0 | 0
+Q A | 011^n 011 0011 01
+STEP 9
+APPLY LB n:=n
+STEP 1
+END
+RULE XL0 DIRECT
+P D 1 0001 1 001^2p 001 | 0
+Q A 1 | 0011 011^2p 011 00
+STEP 4
+APPLY LW n:=2p
+STEP 4
+END
+RULE YLSZ DIRECT
+P D 0001 0001 001^2p 001 | 0
+Q A | 0011 011011^p 011011 01
+STEP 6
+APPLY LB n:=2p
+STEP 3
+APPLY WRD101101 n:=p
+STEP 10
+APPLY WLC0100 n:=2p
+STEP 6
+END
+# ---- agent AE, second batch: v = 0 records, the absorption junction after H(0), and the end marker after absorption.
+# YR0, YR20: YR / YR2 when the element restored before the odd word is 0 (records Q1(0, j));
+# Q0XZ: Q0X with p = 0;  XR0: the right pass meets H(0): the B-turn record Q0(0) | C(y) ...;
+# Q0LE, Q0XE, Q0XEZ: Q0(X) | E1(0) (the end marker): left start (B-turn at the blank end) and the next left start (p >= 2 / p = 0);
+#   then SW.., LT, RP.., T1R (T1R2 when X = 0) give T2(p, X+2);  T2L2: T2L for x = 2.
+RULE YR0 DIRECT
+P A 1000 1000 | 1
+Q D 1000 1 1001 |
+STEP 7
+END
+RULE YR20 DIRECT
+P A 1000 1000 | 011 011011^m 0111
+Q D 1000 1 1 001001^m 001 001 001 |
+STEP 6
+APPLY RA1 n:=m
+APPLY LW n:=2m+2
+STEP 13
+APPLY WRD110110 n:=m
+END
+RULE Q0XZ DIRECT
+P A 1 0001 1 001^2n 001 00 | 1
+Q A 1 | 0011 011^2n 011 011 0
+STEP 6
+APPLY LW n:=2n
+STEP 4
+END
+RULE XR0 DIRECT
+P A 1000 | 0 011
+Q B 1000 1 | 011
+STEP 1
+END
+RULE Q0LE DIRECT
+P B 0001 001^2n | 01 $
+Q B 1 001^2n 001 001 | $
+STEP 3
+APPLY LB n:=2n
+STEP 3
+APPLY WRD101101 n:=n
+STEP 5
+END
+RULE Q0XE DIRECT
+P B 1 0001 001001^p 001001 1 001^2n 001 001 | $
+Q A 1 | 011011^p 011011 0011 011^2n 011 011 01 $
+STEP 7
+APPLY LW n:=2n
+STEP 9
+APPLY LB n:=2p
+STEP 1
+END
+RULE Q0XEZ DIRECT
+P B 1 0001 1 001^2n 001 001 | $
+Q A 1 | 0011 011^2n 011 011 01 $
+STEP 7
+APPLY LW n:=2n
+STEP 4
+END
+RULE T2L2 DIRECT
+P D 1 0001 001 001 0 | $
+Q A 1 | 011 011 0011 01 $
+STEP 13
+END
+RULE T1R2 DIRECT
+P A 1000 | 011 011 01 $
+Q D 1000 1 001 001 0 | $
+STEP 8
+END
+# ---- agent AE, third batch.
+# Q0Lg: the left start at Q0(X) when the next word starts 011 (C(y), y >= 0, or E1(y), y >= 1): it does not read further,
+#   so Q0L and Q0L0 are its special cases;  Q0RE: the right end when the next word is E1(0)  (Q0(X)|E1(y) -> Q0(X+2)|E1(y-1));
+# TR11, T1L1: TR1 and T1L for x = 1 (the record T1(v,1) after Q2(v,-1) | E1(0));
+# E0E: the right pass meets E0(2n) at the end: an EMPTY inner tape with counter 2n+1 right of the junction;
+# EMP: the empty inner tape with counter c >= 3 becomes the inner HOME(c-3, [2], 0) (the window is the last 3 counter blocks);
+# NEST1: NEST when only C(0) E1(0) follow C(-1) and z = 1: the inner record T1(-1,3) with counter 2 (then T1F, T2F).
+RULE Q0Lg DIRECT
+P B 0001 001^2n | 011
+Q A 1 001^2n 001 00 | 1
+STEP 3
+APPLY LB n:=2n
+STEP 3
+APPLY WRD101101 n:=n
+STEP 4
+END
+RULE Q0RE DIRECT
+P A | 011011^n 011011 0 01 $
+Q B 100100^n 100100 1 | 01 $
+STEP 7
+APPLY RWB n:=n
+END
+RULE TR11 DIRECT
+P A 1000 | 011 0 $
+Q D 1000 1 001 | $
+STEP 4
+END
+RULE T1L1 DIRECT
+P D 1 0001 001 | $
+Q A 1 | 011 011 0 $
+STEP 7
+END
+RULE EMP DIRECT
+P D 001 001 001 01 | $
+Q D 01 001 001 0001 0 | $
+STEP 78
+END
+RULE E0E DIRECT
+P A 100 1000 | 011011^n $
+Q D 100 1 1 001^2n 001 01 | $
+APPLY RA n:=n
+STEP 2
+APPLY LW n:=2n
+STEP 7
+APPLY WRD110110 n:=n
+STEP 2
+END
+RULE NEST1 DIRECT
+P A 100 1000 | 011 0111 1 0111 01 $
+Q D 100 1 1 001 001 01 001 001 001 | $
+STEP 57
+END
+# ---- agent AI (2026-12-19). Proof lines found by agAE_prove.py (it only proposes; rule_check checks every line).
+# XR0E: the right pass meets H(0) E1(0) at the end: the B-turn record Q0(0) | E1(0)  (XR0 when E1(0) follows)
+RULE XR0E DIRECT
+P A 1000 | 0 01 $
+Q B 1000 1 | 01 $
+STEP 1
+END
+# NEST2: the right pass restores v, then H(2m+1) C(-1) C(2n) C(2p): an inner tape behind the separator of v, counter 2m, inner record Q1(2n+2, 2p+1)
+RULE NEST2 DIRECT
+P A 1000 | 011 011011^m 0 1 011011^n 0111 011011^p 0111
+Q D 1000 1 001001^m 01 001001^n 001001 1 001001^p 001 |
+STEP 5
+APPLY WRE101101 n:=m
+STEP 3
+APPLY RA1 n:=n
+APPLY LW1 n:=2n+1
+STEP 8
+APPLY RWB n:=n
+APPLY LB n:=2n+2
+STEP 9
+APPLY WRD101101 n:=n
+STEP 2
+APPLY RA1 n:=p
+APPLY LW0 n:=2p
+STEP 7
+APPLY WRD110110 n:=p
+END
+# even walks: the walks WR/WL of agAE_shift on a square word u u, written with the exponent 2n on u (rule_check does not identify (uu)^n with u^2n)
+RULE WRE01e INDUCTION n
+P E | 01^2n
+Q E 10^2n |
+BASE
+INDSTEP
+STEP 4
+APPLY WRE01e
+END
+RULE WRD10e INDUCTION n
+P D | 10^2n
+Q D 01^2n |
+BASE
+INDSTEP
+STEP 4
+APPLY WRD10e
+END
+RULE WLB001e0 INDUCTION n
+P B 001^2n | 0
+Q B | 0 101^2n
+BASE
+INDSTEP
+STEP 6
+APPLY WLB001e0
+END
+RULE WLC010e0 INDUCTION n
+P C 010^2n | 0
+Q C | 0 011^2n
+BASE
+INDSTEP
+STEP 6
+APPLY WLC010e0
+END
+RULE WRA011e INDUCTION n
+P A | 011^2n
+Q A 100^2n |
+BASE
+INDSTEP
+STEP 6
+APPLY WRA011e
+END
+RULE WRE011e INDUCTION n
+P E | 011^2n
+Q E 100^2n |
+BASE
+INDSTEP
+STEP 6
+APPLY WRE011e
+END
+RULE WLA100e1 INDUCTION n
+P A 100^2n | 1
+Q A | 1 110^2n
+BASE
+INDSTEP
+STEP 6
+APPLY WLA100e1
+END
+RULE WRD101e INDUCTION n
+P D | 101^2n
+Q D 010^2n |
+BASE
+INDSTEP
+STEP 6
+APPLY WRD101e
+END
+RULE WRE101e INDUCTION n
+P E | 101^2n
+Q E 010^2n |
+BASE
+INDSTEP
+STEP 6
+APPLY WRE101e
+END
+RULE WRB110e INDUCTION n
+P B | 110^2n
+Q B 001^2n |
+BASE
+INDSTEP
+STEP 6
+APPLY WRB110e
+END
+RULE WRD110e INDUCTION n
+P D | 110^2n
+Q D 001^2n |
+BASE
+INDSTEP
+STEP 6
+APPLY WRD110e
+END
+
+# ---- agAM (2026-12-19): rotated walk, composite rules written from rule-driven runs (agAM_fit.py), each checked here
+RULE WLB100e INDUCTION n
+P B 100^2n 1 | 0
+Q B 1 | 0 101^2n
+BASE
+INDSTEP
+STEP 6
+APPLY WLB100e
+END
+RULE N0 DIRECT
+P A 0001 001001^p 001001 000 | 011 011011^m 0111 1 01 $
+Q A 0001 001001^p 001001 1 001^2m 001 00 | 1 011 011 $
+APPLY YR2 m:=m
+APPLY WRD10e n:=1
+STEP 3
+APPLY RWBO n:=0
+STEP 1
+APPLY YR
+STEP 1
+APPLY WLA1001 n:=1
+APPLY WLA10011 n:=1
+END
+RULE Q2EV DIRECT
+P D 001 01 001001^m 001001 0001 001^2p 001 | 01 $
+Q D 01 001001^m 001001 0001 001^2p 001 001 001 | $
+APPLY YL p:=p
+APPLY Q0RE n:=p
+APPLY WLB100e n:=p+1
+STEP 1
+APPLY WLA10011 n:=1
+APPLY LW1 n:=2m+1
+STEP 2
+APPLY WRB110e n:=m+1
+APPLY WLB001e0 n:=m+1
+STEP 1
+APPLY RP n:=m+1
+APPLY TR1 p:=p
+END
