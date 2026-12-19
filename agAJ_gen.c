@@ -308,6 +308,8 @@ static int tpl_match(Cf *c, char *res) {   /* c has variable n only (one variabl
     for (int k = 0; k < ntpl && !found; k++) { Tpl *t = &tpl[k];
         long xs[2]; long y = -1; int ok = 1;
         for (int w = 0; w < 2 && ok; w++) { char *r = w ? r2 : r1;
+            if (getenv("LPDBG") && w == 0 && k == 0) { const char *u = strstr(r, "1000101010"); printf("LP %ld %.*s\n", (long)0, u ? (int)(u - r) + 0 : 60, r); }
+            if (getenv("TPLDBG") && w == 0) { static int best[8]; int i0 = 0; while (r[i0] && r[i0] == t->s0[i0]) i0++; if (i0 > best[k]) { best[k] = i0; fprintf(stderr, "BEST %s %d of iu %d |r| %zu\n", t->name, i0, t->iu, strlen(r)); } static long cnt; if (0 && cnt++ % 4000 == 0) { int i = 0; while (r[i] && r[i] == t->s0[i]) i++; fprintf(stderr, "TPLDBG %s prefix %d of iu %d; |r| %zu |s0| %zu\n", t->name, i, t->iu, strlen(r), strlen(t->s0)); if (i < t->iu) fprintf(stderr, "  r  %.120s\n  s0 %.120s\n", r + (i > 40 ? i - 40 : 0), t->s0 + (i > 40 ? i - 40 : 0)); } }
             if (strncmp(r, t->s0, t->iu)) { ok = 0; break; }
             long x = 0; const char *p = r + t->iu; while (!strncmp(p, t->uw, t->lu)) { p += t->lu; x++; }
             /* rest must be s0[iu:iv] vw^y s0[iv:] ; try x, x-1, x-2 */
@@ -317,6 +319,8 @@ static int tpl_match(Cf *c, char *res) {   /* c has variable n only (one variabl
                 long yy = 0; const char *q2 = q; while (!strncmp(q2, t->vw, t->lv)) { q2 += t->lv; yy++; }
                 for (long y2 = yy; y2 >= 0 && y2 >= yy - 3; y2--) { if (!strcmp(q + y2 * t->lv, t->s0 + t->iv)) { if (w == 0) y = y2; else if (y2 != y) continue; xs[w] = xx; got = 1; break; } }
             }
+            if (getenv("TPLDBG")) { long x0 = x; const char *q = r + t->iu + x0 * t->lu; int i = 0; while (q[i] && q[i] == t->s0[t->iu + i]) i++;
+                fprintf(stderr, "DBG %s w%d x %ld got %d; after U: common %d of mid %d\n   r  %.150s\n   s0 %.150s\n", t->name, w, x, got, i, t->iv - t->iu, q + (i > 60 ? i - 60 : 0), t->s0 + t->iu + (i > 60 ? i - 60 : 0)); }
             if (!got) ok = 0;
         }
         if (!ok) continue;
