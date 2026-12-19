@@ -21,7 +21,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-typedef long long ll;
+typedef __int128 ll;   /* 128-bit values and counts (agAO_jump only) */
+static char *S(ll x){ static char buf[16][48]; static int w=0; char *b=buf[w++&15]; char t[48]; int n=0, neg=x<0; unsigned __int128 u=neg?-(unsigned __int128)x:(unsigned __int128)x;
+  do{ t[n++]='0'+(int)(u%10); u/=10; }while(u); int p=0; if(neg) b[p++]='-'; while(n) b[p++]=t[--n]; b[p]=0; return b; }
+static ll A2I(const char*s){ ll x=0; int neg=0; while(*s==' ') s++; if(*s=='-'){neg=1;s++;} while(*s>='0'&&*s<='9'){ x=x*10+(*s-'0'); s++; } return neg?-x:x; }
 typedef struct { ll *v, *c; ll n, cap, tot; } St;   /* blocks v[i] x c[i]; top = n-1; tot = total entries */
 static void grow(St*s){ s->cap=s->cap?2*s->cap:1024; s->v=realloc(s->v,s->cap*sizeof(ll)); s->c=realloc(s->c,s->cap*sizeof(ll)); if(!s->v||!s->c){fprintf(stderr,"oom\n");exit(2);} }
 static void pushn(St*s, ll x, ll k){ if(k<=0) return; if(s->n && s->v[s->n-1]==x){ s->c[s->n-1]+=k; s->tot+=k; return; } if(s->n==s->cap) grow(s); s->v[s->n]=x; s->c[s->n]=k; s->n++; s->tot+=k; }
@@ -30,9 +33,9 @@ static ll top(St*s){ return s->v[s->n-1]; }
 static ll pop(St*s){ ll x=s->v[s->n-1]; if(--s->c[s->n-1]==0) s->n--; s->tot--; return x; }
 static void settop(St*s, ll x){ pop(s); push(s,x); }
 static void bump(St*s){ if(s->tot==0) push(s,0); else settop(s, top(s)+1); }
-static St L,R; static int M, MACH; static ll T=0; static int jumped=0;
 typedef __int128 i128;
-#define KMAX 200
+static St L,R; static int M, MACH; static ll T=0; static int jumped=0;
+#define KMAX 60
 static ll jumps=0;
 /* try a jump at a sweep start; returns number of sweeps skipped (0 = none) */
 static ll tryjump(void){
@@ -55,14 +58,15 @@ static ll tryjump(void){
   /* best prefix: for k' digits, N <= 4^k' - V_k' - 1 and N <= (base_i-3)*4^(i+1) - V_(i+1) - 1 for i<k' */
   i128 Nmax=-1, runmin=(i128)1<<100, Vi=0, p=1; int kbest=0;
   for(int i=0;i<k;i++){ Vi+=(i128)val[i]*p; p*=4; ll base=run[i]+cc[val[i]];
-    i128 lim=(i128)(base-3)*p - Vi - 1; if(lim<runmin) runmin=lim;
+    i128 lim; if((i128)(base-3) > (((i128)1<<124)/p)) lim=(i128)1<<124; else lim=(i128)(base-3)*p - Vi - 1;
+    if(lim<runmin) runmin=lim;
     i128 cand=p-Vi-1; if(runmin<cand) cand=runmin;
     if(cand>Nmax){ Nmax=cand; kbest=i+1; } }
   if(kbest<k){ k=kbest; /* recompute endblk for the shorter prefix */
     ll b2=R.n-2; for(int i=0;i<k;i++){ while(R.v[b2]!=1) b2--; endblk=b2; b2--; } }
   i128 V=0; p=1; for(int i=0;i<k;i++){ V+=(i128)val[i]*p; p*=4; }
   if(Nmax<8) return 0;
-  ll N=(ll)Nmax; if((i128)N!=Nmax || N>(1LL<<60)) N=1LL<<60;
+  ll N=Nmax; if(N>((ll)1<<120)) N=(ll)1<<120;
   /* new state */
   int nv[KMAX]; ll nrun[KMAX]; i128 W=V+N; p=1; Vi=0;
   for(int i=0;i<k;i++){ i128 Vi_new; Vi+=(i128)val[i]*p; p*=4;
@@ -75,7 +79,7 @@ static ll tryjump(void){
   jumps++; jumped=1;
   return N;
 }
-#define OVF(x) do{ if((x)>(1LL<<61)){ fprintf(stderr,"overflow\n"); exit(3);} }while(0)
+#define OVF(x) do{ if((x)>((ll)1<<125)){ fprintf(stderr,"overflow\n"); exit(3);} }while(0)
 static int stepm(void){
   ll a,d,k;
   switch(M){
@@ -135,41 +139,41 @@ static int stepm(void){
   }
   return 1;
 }
-static void prL(void){ for(ll i=L.n-1;i>=0;i--) for(ll j=0;j<L.c[i];j++) printf(" %lld",L.v[i]); }
-static void prR(void){ ll run=0; for(ll i=R.n-1;i>=0;i--){ if(R.v[i]==1){ run+=R.c[i]; continue; } for(ll j=0;j<R.c[i];j++){ printf(" %lld.%lld",run,R.v[i]); run=0; } } if(run) printf(" %lld.$",run); }
+static void prL(void){ for(ll i=L.n-1;i>=0;i--) for(ll j=0;j<L.c[i];j++) printf(" %s",S(L.v[i])); }
+static void prR(void){ ll run=0; for(ll i=R.n-1;i>=0;i--){ if(R.v[i]==1){ run+=R.c[i]; continue; } for(ll j=0;j<R.c[i];j++){ printf(" %s.%s",S(run),S(R.v[i])); run=0; } } if(run) printf(" %s.$",S(run)); }
 static int nojump=0; static ll maxsep=-1;
 static int batch(ll maxT){ /* stdin: one L vector (top..bottom) per line; prints its image after one era, or HALT/TIMEOUT */
   static char buf[1<<16];
   while(fgets(buf,sizeof buf,stdin)){
-    ll tmp[4096]; int nt=0; char *t=strtok(buf," \n"); while(t){ tmp[nt++]=atoll(t); t=strtok(NULL," \n"); }
-    if(getenv("MAXSEP") && maxsep>=0) fprintf(stderr,"maxsep %lld\n",maxsep); maxsep=0;
+    ll tmp[4096]; int nt=0; char *t=strtok(buf," \n"); while(t){ tmp[nt++]=A2I(t); t=strtok(NULL," \n"); }
+    if(getenv("MAXSEP") && maxsep>=0) fprintf(stderr,"maxsep %s\n",S(maxsep)); maxsep=0;
     L.n=L.tot=0; R.n=R.tot=0; for(int j=nt-1;j>=0;j--) push(&L,tmp[j]); M=0; T=0; ll sw=0; int first=1, done=0;
     ll it=0;
     while(it++<maxT){
-      if(M==0 && R.tot==0 && !first){ printf("sw=%lld L:",sw); prL(); printf("\n"); done=1; break; }
+      if(M==0 && R.tot==0 && !first){ printf("sw=%s L:",S(sw)); prL(); printf("\n"); done=1; break; }
       first=0;
       if(M==3 && L.tot==0 && R.tot){ sw++; if(!nojump) sw+=tryjump(); }
-      if(stepm()){ printf("HALT t=%lld\n",T); done=1; break; }
+      if(stepm()){ printf("HALT t=%s\n",S(T)); done=1; break; }
       if(R.n && top(&R)>maxsep) maxsep=top(&R);
     }
     if(!done) printf("TIMEOUT\n");
   }
-  if(getenv("MAXSEP")) fprintf(stderr,"maxsep %lld\n",maxsep);
+  if(getenv("MAXSEP")) fprintf(stderr,"maxsep %s\n",S(maxsep));
   return 0;
 }
 int main(int argc,char**argv){
-  MACH=atoi(argv[1]); ll maxe=atoll(argv[2]); ll maxT=argc>3?atoll(argv[3]):(ll)4e18; int tr=getenv("TRACE")!=NULL;
+  MACH=atoi(argv[1]); ll maxe=A2I(argv[2]); ll maxT=argc>3?A2I(argv[3]):((ll)1<<126); int tr=getenv("TRACE")!=NULL;
   ll sw=0, e=0;
   nojump=getenv("NOJUMP")!=NULL;
   if(getenv("BATCH")) return batch(maxT);
   if(getenv("START")){ /* L top..bottom, mode A, R=[] (an era boundary) */
-    ll tmp[4096]; int nt=0; char *q=strdup(getenv("START")), *t=strtok(q," "); while(t){ tmp[nt++]=atoll(t); t=strtok(NULL," "); }
+    ll tmp[4096]; int nt=0; char *q=strdup(getenv("START")), *t=strtok(q," "); while(t){ tmp[nt++]=A2I(t); t=strtok(NULL," "); }
     for(int j=nt-1;j>=0;j--) push(&L,tmp[j]); M=0; }
   else { push(&L,0); M=(MACH==6)?1:0; }
   while(T<maxT){
-    if(M==0 && R.tot==0){ printf("E %lld t=%lld sw=%lld L:",e,jumped?-1LL:T,sw); prL(); printf("\n"); fflush(stdout); if(++e>=maxe) return 0; }
-    if(M==3 && L.tot==0 && R.tot){ sw++; if(tr){ printf("S t=%lld:",T); prR(); printf("\n"); } if(!nojump){ ll N=tryjump(); sw+=N; } }
-    if(stepm()){ printf("HALT t=%lld\n",T); return 0; }
+    if(M==0 && R.tot==0){ printf("E %s t=%s sw=%s L:",S(e),S(jumped?(ll)-1:T),S(sw)); prL(); printf("\n"); fflush(stdout); if(++e>=maxe) return 0; }
+    if(M==3 && L.tot==0 && R.tot){ sw++; if(tr){ printf("S t=%s:",S(T)); prR(); printf("\n"); } if(!nojump){ ll N=tryjump(); sw+=N; } }
+    if(stepm()){ printf("HALT t=%s\n",S(T)); return 0; }
   }
   return 0;
 }
