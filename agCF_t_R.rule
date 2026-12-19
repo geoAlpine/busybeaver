@@ -1,0 +1,146 @@
+# agZ_hyb chain rules, right-moving
+SPEC 1RB1LF_1LC1RB_1LF1LD_1LE0RD_1LB---_1LA0LA
+# chain 1: period 6 (word period 6), context 4, lookahead 1, 20 steps per iteration
+RULE Z1 INDUCTION n
+P D 0000 | 1 010111^n
+Q D 111110^n 0000 | 1
+BASE
+INDSTEP
+STEP 20
+APPLY Z1
+END
+# chain 3: period 6 (word period 6), context 5, lookahead 1, 20 steps per iteration
+RULE Z3 INDUCTION n
+P D 00000 | 0 101110^n
+Q D 111110^n 00000 | 0
+BASE
+INDSTEP
+STEP 20
+APPLY Z3
+END
+# chain 5: period 6 (word period 6), context 1, lookahead 1, 20 steps per iteration
+RULE Z5 INDUCTION n
+P B 1 | 1 011101^n
+Q B 011111^n 1 | 1
+BASE
+INDSTEP
+STEP 20
+APPLY Z5
+END
+# chain 7: period 6 (word period 6), context 3, lookahead 1, 20 steps per iteration
+RULE Z7 INDUCTION n
+P D 000 | 1 101011^n
+Q D 111110^n 000 | 1
+BASE
+INDSTEP
+STEP 20
+APPLY Z7
+END
+# chain 8: period 6 (word period 6), context 2, lookahead 1, 20 steps per iteration
+RULE Z8 INDUCTION n
+P B 11 | 0 111010^n
+Q B 011111^n 11 | 0
+BASE
+INDSTEP
+STEP 20
+APPLY Z8
+END
+# chain 9: period 6 (word period 6), context 2, lookahead 1, 20 steps per iteration
+RULE Z9 INDUCTION n
+P D 00 | 1 110101^n
+Q D 111110^n 00 | 1
+BASE
+INDSTEP
+STEP 20
+APPLY Z9
+END
+# chain 10: period 1 (word period 1), context 0, lookahead 1, 1 steps per iteration
+RULE Z10 INDUCTION n
+P B | 1 1^n
+Q B 1^n | 1
+BASE
+INDSTEP
+STEP 1
+APPLY Z10
+END
+# chain 11: period 1 (word period 1), context 0, lookahead 1, 1 steps per iteration
+RULE Z11 INDUCTION n
+P D | 1 1^n
+Q D 0^n | 1
+BASE
+INDSTEP
+STEP 1
+APPLY Z11
+END
+# chain 13: period 6 (word period 6), context 0, lookahead 1, 6 steps per iteration
+RULE Z13 INDUCTION n
+P D | 1 111111^n
+Q D 000000^n | 1
+BASE
+INDSTEP
+STEP 6
+APPLY Z13
+END
+# chain 16: period 16 (word period 8), context 0, lookahead 1, 30 steps per iteration
+RULE Z16 INDUCTION n
+P D | 1 1111110111111101^n
+Q D 0011111111111000^n | 1
+BASE
+INDSTEP
+STEP 30
+APPLY Z16
+END
+# chain 19: period 8 (word period 8), context 8, lookahead 1, 70 steps per iteration
+RULE Z19 INDUCTION n
+P D 00000000 | 1 01110101^n
+Q D 11111110^n 00000000 | 1
+BASE
+INDSTEP
+STEP 70
+APPLY Z19
+END
+# chain 21: period 16 (word period 8), context 5, lookahead 1, 30 steps per iteration
+RULE Z21 INDUCTION n
+P D 00000 | 0 1111111011111110^n
+Q D 1111111111100000^n 00000 | 0
+BASE
+INDSTEP
+STEP 30
+APPLY Z21
+END
+# chain 23: period 16 (word period 16), context 8, lookahead 1, 74 steps per iteration
+RULE Z23 INDUCTION n
+P D 00000000 | 1 0101010111111111^n
+Q D 1111111111111000^n 00000000 | 1
+BASE
+INDSTEP
+STEP 74
+APPLY Z23
+END
+# chain 24: period 16 (word period 16), context 11, lookahead 1, 74 steps per iteration
+RULE Z24 INDUCTION n
+P B 00001111111 | 0 1010111111111010^n
+Q B 1111111111111000^n 00001111111 | 0
+BASE
+INDSTEP
+STEP 74
+APPLY Z24
+END
+# chain 25: period 16 (word period 16), context 12, lookahead 1, 74 steps per iteration
+RULE Z25 INDUCTION n
+P D 000011111000 | 1 0101111111110101^n
+Q D 1111111111111000^n 000011111000 | 1
+BASE
+INDSTEP
+STEP 74
+APPLY Z25
+END
+# chain 27: period 8 (word period 8), context 11, lookahead 1, 70 steps per iteration
+RULE Z27 INDUCTION n
+P B 00001111111 | 1 10101011^n
+Q B 11111110^n 00001111111 | 1
+BASE
+INDSTEP
+STEP 70
+APPLY Z27
+END

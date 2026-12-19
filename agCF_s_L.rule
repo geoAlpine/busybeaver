@@ -1,0 +1,101 @@
+# agZ_hyb chain rules, left-moving, written for the mirror image machine
+SPEC 1LB1RA_1LC1LE_1LD0LD_1RA1LC_1LF0RE_1LA---
+# chain 1: period 1 (word period 1), context 0, lookahead 1, 1 steps per iteration
+RULE Z1 INDUCTION n
+P A | 1 1^n
+Q A 1^n | 1
+BASE
+INDSTEP
+STEP 1
+APPLY Z1
+END
+# chain 2: period 1 (word period 1), context 0, lookahead 1, 1 steps per iteration
+RULE Z2 INDUCTION n
+P E | 1 1^n
+Q E 0^n | 1
+BASE
+INDSTEP
+STEP 1
+APPLY Z2
+END
+# chain 6: period 6 (word period 6), context 4, lookahead 1, 20 steps per iteration
+RULE Z6 INDUCTION n
+P E 0000 | 1 010111^n
+Q E 111110^n 0000 | 1
+BASE
+INDSTEP
+STEP 20
+APPLY Z6
+END
+# chain 8: period 6 (word period 6), context 3, lookahead 1, 20 steps per iteration
+RULE Z8 INDUCTION n
+P E 000 | 1 101011^n
+Q E 111110^n 000 | 1
+BASE
+INDSTEP
+STEP 20
+APPLY Z8
+END
+# chain 9: period 16 (word period 8), context 0, lookahead 1, 30 steps per iteration
+RULE Z9 INDUCTION n
+P E | 1 1111110111111101^n
+Q E 0011111111111000^n | 1
+BASE
+INDSTEP
+STEP 30
+APPLY Z9
+END
+# chain 11: period 6 (word period 6), context 0, lookahead 1, 6 steps per iteration
+RULE Z11 INDUCTION n
+P A | 1 111111^n
+Q A 111111^n | 1
+BASE
+INDSTEP
+STEP 6
+APPLY Z11
+END
+# chain 13: period 6 (word period 6), context 2, lookahead 1, 20 steps per iteration
+RULE Z13 INDUCTION n
+P E 00 | 1 110101^n
+Q E 111110^n 00 | 1
+BASE
+INDSTEP
+STEP 20
+APPLY Z13
+END
+# chain 14: period 16 (word period 8), context 4, lookahead 1, 30 steps per iteration
+RULE Z14 INDUCTION n
+P E 0000 | 1 0111111101111111^n
+Q E 1111111111100000^n 0000 | 1
+BASE
+INDSTEP
+STEP 30
+APPLY Z14
+END
+# chain 15: period 6 (word period 6), context 5, lookahead 1, 20 steps per iteration
+RULE Z15 INDUCTION n
+P E 00000 | 0 101110^n
+Q E 111110^n 00000 | 0
+BASE
+INDSTEP
+STEP 20
+APPLY Z15
+END
+# chain 16: period 6 (word period 6), context 2, lookahead 1, 20 steps per iteration
+RULE Z16 INDUCTION n
+P A 11 | 0 111010^n
+Q A 011111^n 11 | 0
+BASE
+INDSTEP
+STEP 20
+APPLY Z16
+END
+# chain 17: period 6 (word period 6), context 1, lookahead 1, 20 steps per iteration
+RULE Z17 INDUCTION n
+P A 1 | 1 011101^n
+Q A 011111^n 1 | 1
+BASE
+INDSTEP
+STEP 20
+APPLY Z17
+END

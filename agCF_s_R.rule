@@ -1,0 +1,56 @@
+# agZ_hyb chain rules, right-moving
+SPEC 1RB1LA_1RC1RE_1RD0RD_1LA1RC_1RF0LE_1RA---
+# chain 3: period 2 (word period 1), context 0, lookahead 1, 2 steps per iteration
+RULE Z3 INDUCTION n
+P D | 1 11^n
+Q D 10^n | 1
+BASE
+INDSTEP
+STEP 2
+APPLY Z3
+END
+# chain 4: period 2 (word period 1), context 0, lookahead 1, 2 steps per iteration
+RULE Z4 INDUCTION n
+P C | 1 11^n
+Q C 01^n | 1
+BASE
+INDSTEP
+STEP 2
+APPLY Z4
+END
+# chain 5: period 6 (word period 6), context 0, lookahead 1, 6 steps per iteration
+RULE Z5 INDUCTION n
+P D | 1 111101^n
+Q D 101011^n | 1
+BASE
+INDSTEP
+STEP 6
+APPLY Z5
+END
+# chain 7: period 6 (word period 6), context 0, lookahead 1, 6 steps per iteration
+RULE Z7 INDUCTION n
+P C | 0 111110^n
+Q C 110101^n | 0
+BASE
+INDSTEP
+STEP 6
+APPLY Z7
+END
+# chain 10: period 6 (word period 6), context 3, lookahead 1, 16 steps per iteration
+RULE Z10 INDUCTION n
+P D 010 | 0 111110^n
+Q D 111111^n 010 | 0
+BASE
+INDSTEP
+STEP 16
+APPLY Z10
+END
+# chain 12: period 6 (word period 6), context 0, lookahead 1, 6 steps per iteration
+RULE Z12 INDUCTION n
+P C | 1 111111^n
+Q C 010101^n | 1
+BASE
+INDSTEP
+STEP 6
+APPLY Z12
+END
