@@ -146,13 +146,13 @@ int main(int argc, char **argv) {
     }
     /* "auto" sets: the first state (from the listed ones) that accepts the actual context */
     if (getenv("AUTOSET")) { Set a, b; memset(&a, 0, sizeof a); memset(&b, 0, sizeof b); int fa = 0, fb = 0;
-      for (int i = 0; i < nol && !fa; i++) { int q = ordL[i], s = q; for (long u = l0 - 1; u >= lo; u--) s = dd[s][tp[u]]; if (acc[s]) { sadd(&a, q); fa = 1; } }
-      for (int i = 0; i < nor && !fb; i++) { int q = ordR[i], s = q; for (long u = r1 + 1; u <= hi; u++) s = dd[s][tp[u]]; if (acc[s]) { sadd(&b, q); fb = 1; } }
+      for (int i = 0; i < nol && !fa; i++) { int q = ordL[i], s = q; for (long u = l0 - 1; u >= lo; u--) s = dd[s][tp[u]]; if (acc2[s]) { sadd(&a, q); fa = 1; } }
+      for (int i = 0; i < nor && !fb; i++) { int q = ordR[i], s = q; for (long u = r1 + 1; u <= hi; u++) s = dd[s][tp[u]]; if (acc2[s]) { sadd(&b, q); fb = 1; } }
       SL0 = a; SR0 = b; x.SL = a; x.SR = b; }
     /* do the contexts at START lie in C(SL), C(SR)? (blank beyond) */
     { int okL = 0, okR = 0;
-      for (int q = 0; q < nq; q++) if (sin_(&SL0, q)) { int s = q; for (long u = l0 - 1; u >= lo; u--) s = dd[s][tp[u]]; if (acc[s]) okL = 1; }
-      for (int q = 0; q < nq; q++) if (sin_(&SR0, q)) { int s = q; for (long u = r1 + 1; u <= hi; u++) s = dd[s][tp[u]]; if (acc[s]) okR = 1; }
+      for (int q = 0; q < nq; q++) if (sin_(&SL0, q)) { int s = q; for (long u = l0 - 1; u >= lo; u--) s = dd[s][tp[u]]; if (acc2[s]) okL = 1; }
+      for (int q = 0; q < nq; q++) if (sin_(&SR0, q)) { int s = q; for (long u = r1 + 1; u <= hi; u++) s = dd[s][tp[u]]; if (acc2[s]) okR = 1; }
       if (!okL || !okR) { printf("INIT contexts not in the given sets (L %d R %d)\n", okL, okR); return 1; } }
     add(&x, -1, "init");
     int fail = 0;
