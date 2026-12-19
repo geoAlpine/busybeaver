@@ -164,3 +164,108 @@ APPLY LWD n:=2n+4
 STEP 4
 APPLY RWBO n:=n+2
 END
+# ---- BS: the bouncer starts.  After the left sweep of G the head is at the blank left end:
+#   W0 = $ A | (011)^(2n+2) 0011 ...   (the first segment k_1 = 2n+2, its separator 0011)   ->   beta(2n+5)
+RULE BS DIRECT
+P A $ | 011011^n 011011 0011
+Q D $ 001^2n 001 001 001 001 001 001 |
+APPLY RA n:=n+1
+STEP 2
+APPLY LWD n:=2n+2
+STEP 4
+APPLY RWBO n:=n+1
+STEP 2
+APPLY LWD n:=2n+4
+STEP 4
+APPLY RWBO n:=n+2
+END
+# RA1: RA followed by a 1 instead of a 0
+RULE RA1 INDUCTION n
+P A | 011011^n 1
+Q A 100100^n | 1
+BASE
+INDSTEP
+STEP 6
+APPLY RA1
+END
+# RAo: A walks right over an ODD number of 011 blocks, ending in state E
+RULE RAo INDUCTION n
+P A | 011 011011^n 0
+Q E 100 100100^n | 0
+BASE
+STEP 3
+INDSTEP
+STEP 6
+APPLY RAo
+END
+# RWB1: RWB followed by a 1 (the same walk; the 1 only fixes the checker's canonical form)
+RULE RWB1 INDUCTION n
+P B | 110110^n 1
+Q B 001001^n | 1
+BASE
+INDSTEP
+STEP 6
+APPLY RWB1
+END
+# ---- the PARTIAL SWEEPS (after the bouncer).  Records (D at the junction between the restored list and the rest Z):
+#   X(w) = ... (001)^w 1001 D | Z          Y(w) = ... (001)^w 0001 001 D | Z
+# YL: the left start at a Y record: the started element 001 and its separator are complemented
+RULE YL DIRECT
+P D 1 0001 001^2p 001 | 0
+Q A 1 | 011011^p 011011 0 0
+STEP 1
+APPLY LW0 n:=2p+1
+STEP 3
+END
+# YR: the right end of the sweep that started at a Y record: RP has restored the junction element, the extra 1
+#     (written by SW's 00 -> 01) is next.  Result: an X record.
+RULE YR DIRECT
+P A 100 1000 | 1
+Q D 1001 1001 |
+STEP 7
+END
+# XL: the left start at a record Q1(v,j) = ... 0001 (001)^v 1 (001)^j D | Z  (v = 2n+2, j = 2p+1): v and j are complemented;
+#     the head ends SW-ready left of the junction element
+RULE XL DIRECT
+P D 1 0001 001001^n 001001 1 001^2p 001 | 0
+Q A 1 | 011011^n 011011 0011 011^2p 011 00
+STEP 1
+APPLY LW n:=2p+1
+STEP 4
+APPLY LW0 n:=2n+1
+STEP 3
+END
+# XR: the right end of the sweep that started at Q1(v,j) (after RP over the element v): the record Q2(v,j) = ... (001)^v 0001 (001)^j D | Z
+RULE XR DIRECT
+P A 1000 | 011 011011^p 00
+Q D 1000 1 001001^p 001 | 0
+APPLY RAo n:=p
+STEP 1
+END
+# YR2: the right end of the sweep that started at a Y-type record when the element taken from the rest is
+#      y = 2m+2 >= 2 (after SW the rest starts (011)^(2m+1) 0111): a record Q1 = ... (001)^v 1 (001)^(y+1) D
+RULE YR2 DIRECT
+P A 100 1000 | 011 011011^m 0111
+Q D 100 1 1 001001^m 001 001 001 |
+APPLY RA1 n:=m+1
+APPLY LW0 n:=2m+2
+STEP 4
+APPLY RWBO n:=m+1
+END
+# XL1: the whole sweep from a record Q1(v,j) whose element v is the FIRST element (right of the counter's 01):
+#      the counter loses one 001 block (c >= 1), the record becomes Q2(v,j)
+RULE XL1 DIRECT
+P D 001 01 001001^n 001001 1 001^2p 001 | 0
+Q D 01 001001^n 001001 0001 001^2p 001 | 0
+STEP 1
+APPLY LW n:=2p+1
+STEP 4
+APPLY LW1 n:=2n+1
+STEP 8
+APPLY RWB n:=n
+APPLY LB n:=2n+2
+STEP 2
+APPLY RWB1 n:=n+1
+STEP 4
+APPLY RWBO n:=p
+END
