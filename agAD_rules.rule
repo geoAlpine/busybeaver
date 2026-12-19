@@ -427,3 +427,31 @@ Q D 1 001 001001^p |
 APPLY RAo n:=p
 STEP 1
 END
+# ODD: the left pass meets an ODD element (2p+1 blocks) whose right neighbour is even (2m): SW converts it, then SWO turns.
+#      The separator 0001 left of the odd element becomes the junction cell 1:  a Q1 record (001)^v 1 (001)^(2p+1) D | C(2m+1) ...
+#      (this is the start of the odd-segment sweep HOME(a, .., k_(i-1), k_i odd, k_(i+1), ..) -> Q1(k_(i-1), k_i) | C(k_(i+1)+1) ..)
+RULE ODD DIRECT
+P A 0001 001^2p 001 | 011011^m 00
+Q D 1 001 001001^p | 011 011011^m 01
+APPLY SW n:=2p m:=m
+APPLY SWO p:=p
+END
+# YLSW: the left start at a Q2 record followed by SW on its element v (n+1 blocks): the junction DISSOLVES.
+#      ... 0001 (001)^v 0001 (001)^j D | Z   (j = 2p+1)   ->   A | (011)^v 0011 (011)^(j+1) 01 Z'
+#      where Z = 0 Z'.  If Z = C(z) Z'' = (011)^z 0111 Z'', the right part reads C(v) C(j+1) C(z-1) Z'' (after the next SW
+#      turns v's 0011 into 0111): the pending element takes one 011 from the next element.
+RULE YLSW DIRECT
+P D 0001 001^n 001 0001 001^2p 001 | 0
+Q A | 011^n 011 0011 011011^p 011011 01
+APPLY YL p:=p
+APPLY SW n:=n m:=p+1
+END
+# RS2: a reorganisation round RESTARTS from a counterless Q2 record whose element v = 2n+2 is the first element
+#      (the counter died, LT0/XL10): YL, SW (= SWL), BS.  The bouncer then eats the j+1 = 2p+2 blocks with BC.
+RULE RS2 DIRECT
+P D $ 1 001^2n 001 001 0001 001^2p 001 | 0
+Q D $ 001^2n 001 001 001 001 001 001 | 011011^p 011011 01
+APPLY YL p:=p
+APPLY SW n:=2n+1 m:=p+1
+APPLY BS n:=n
+END
