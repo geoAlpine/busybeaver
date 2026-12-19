@@ -37,4 +37,4 @@ if __name__ == '__main__':
             Lp, Rp = side(pl.split(), v), side(pr.split(), v); Lq, Rq = side(ql.split(), v), side(qr.split(), v)
             assert Lp == '1' and Lq == '', nm
             print(ps, Lp + Rp, 1, 1, 0)
-            meta.write('%s %s %s %s\n' % (nm, ','.join('%s=%d' % kv for kv in v.items()), qs, (Lq + Rq).rstrip('0')))
+            meta.write('%s %s %s %s\n' % (nm, ','.join('%s=%d' % kv for kv in v.items()) or '-', qs, (Lq + Rq).rstrip('0')))
