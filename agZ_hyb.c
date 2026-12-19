@@ -16,6 +16,12 @@
  *
  *   ./_build/agZ_hyb SPEC MAXSTEPS [CHECK_UPTO] [REPORT_EVERY_CHAINS] [DUMP]
  *   env: RC=n recompress when n entries changed (default 100); PROG=1 print the tape at T = 1e6 * 10^(i/8);
+ *        EVT=c print the tape whenever the list of word lengths of runs holding >= c cells changes;
+ *        DFROM=t: the REPORT_EVERY_CHAINS lines only from step t on;
+ *        LW=len [LWT=c]: print the tape whenever "some run of a word of length len has count >= c" changes truth;
+ *        SHAPE=1|2: each time the head reaches the left (1) / right (2) end of the written tape, print a hash of
+ *        the tape with counts >= 50 abstracted, and those counts;
+ *        INIT=file: start from the tape in the file (one line, tokens in tape order, head as [Sc]) instead of blank;
  *        RULES=prefix write every distinct chain rule used, as rule_check RULEs, to prefix_R.rule (right-moving)
  *        and prefix_L.rule (left-moving, stated for the mirror-image machine).
  * CHECK: up to CHECK_UPTO steps, the plain simulator is advanced to the same step count (all steps below 1e6;
@@ -247,14 +253,125 @@ static int try_chain(int ahead) {
     }
   }
 }
+
+/* ---------- period acceleration (OBSERVATION-BASED, env PERIOD=1) ----------
+ * At each moment the head reaches the left end (PERIOD=1) or right end (PERIOD=2) of the written tape, the tape is put into a
+ * canonical form: runs holding n >= 50 copies of a word of length > 1 are "big", everything else is expanded into
+ * cells; each big run is slid left as far as the cells allow and absorbs whole copies on both sides.  The key is the
+ * cell strings and the words; the counts are kept apart.  If a key occurs 4 times at equally spaced events with the
+ * counts changing by the same vector d each time, the head position by the same amount, and the step differences
+ * changing by the same amount e each time, then r more periods are assumed to repeat the same way: counts += r d,
+ * T += r*delta3 + e*r*(r+1)/2.  This is NOT proved: it rests on the observation that the period's computation does
+ * not depend on the big counts except through the chain lengths.  Outputs using it are labelled OBSERVED. */
+#define NB 50
+#define MAXBIG 32
+#define PHS (1 << 18)
+typedef struct { u64 ev; u128 t; long long hp; int nb; u64 c[MAXBIG]; } Occ;
+typedef struct { u64 key; unsigned gen; int nocc; Occ o[4]; } PSlot;
+static PSlot *ptab; static unsigned pgen = 1; static u64 pev; static int PERIOD; static u64 njump; static u128 jumpsteps;
+static char *cbuf; static long cbcap;
+static void cbput(long *len, char c) { if (*len >= cbcap) { cbcap = cbcap ? 2 * cbcap : 1 << 16; cbuf = realloc(cbuf, cbcap); } cbuf[(*len)++] = c; }
+static void period_event(u128 MAX) {
+  /* collect entries in tape order */
+  int nb = 0; Run *bigp[MAXBIG + 1]; long segstart[MAXBIG + 2], segend[MAXBIG + 2]; char wbuf[MAXBIG][65]; int wl[MAXBIG]; u64 cnt[MAXBIG];
+  long len = 0; segstart[0] = 0;
+  for (int pass = 0; pass < 3; pass++) {
+    long nn = pass == 0 ? St[0].n : pass == 2 ? St[1].n : 1;
+    for (long ii = 0; ii < nn; ii++) {
+      if (pass == 1) { cbput(&len, 'A' + Q); cbput(&len, '0' + HC); cbput(&len, '|'); continue; }
+      Run *r = pass == 0 ? &St[0].v[ii] : &St[1].v[St[1].n - 1 - ii];
+      if (r->n >= NB && r->len > 1) {
+        if (nb == MAXBIG) return;
+        segend[nb] = len; bigp[nb] = r; wl[nb] = r->len; cnt[nb] = r->n;
+        for (int b = 0; b < r->len; b++) wbuf[nb][b] = '0' + (int)((r->w >> (pass == 0 ? r->len - 1 - b : b)) & 1);
+        wbuf[nb][r->len] = 0; nb++; segstart[nb] = len;
+      } else {
+        for (u64 k = 0; k < r->n; k++) for (int b = 0; b < r->len; b++) cbput(&len, '0' + (int)((r->w >> (pass == 0 ? r->len - 1 - b : b)) & 1));
+      }
+    }
+  }
+  segend[nb] = len;
+  if (nb == 0) return;
+  /* slide and absorb (on index ranges into cbuf; R segment start moves when cells are pushed to it: we build key text) */
+  /* build key: we need modifiable segments; copy into a temp string with explicit pieces */
+  static char *tmp; static long tcap; long need = len + 64 * (MAXBIG + 2) * 4 + 16; if (need > tcap) { tcap = need * 2; tmp = realloc(tmp, tcap); }
+  /* represent segments as [a,b) ranges; sliding moves the last cell of L to the front of R as the last cell of w:
+     since after sliding w is a rotation and R gains cells w.last... we just do it symbolically with prefix buffers */
+  long Ls = segstart[0], Le = segend[0];
+  char pre[MAXBIG + 1][130]; int prel[MAXBIG + 1]; for (int i = 0; i <= nb; i++) prel[i] = 0;  /* cells pushed in front of segment i+1 */
+  long segS[MAXBIG + 1], segE[MAXBIG + 1]; for (int i = 0; i <= nb; i++) { segS[i] = segstart[i]; segE[i] = segend[i]; }
+  for (int i = 0; i < nb; i++) {
+    char *w = wbuf[i]; int L = wl[i];
+    /* left segment i: cells = pre[i] (prefix pushed) + cbuf[segS[i], segE[i]) ; we only slide through its cbuf part */
+    int moved = 0;
+    while (segE[i] > segS[i] && cbuf[segE[i] - 1] == w[L - 1] && moved < 128) {
+      char c = cbuf[segE[i] - 1]; segE[i]--;
+      /* R gets w[L-1] in front; w becomes c + w[0..L-2] */
+      memmove(pre[i + 1] + 1, pre[i + 1], prel[i + 1]); pre[i + 1][0] = w[L - 1]; prel[i + 1]++;
+      memmove(w + 1, w, L - 1); w[0] = c; moved++;
+    }
+    while (segE[i] - segS[i] >= L && !memcmp(cbuf + segE[i] - L, w, L)) { segE[i] -= L; cnt[i]++; }
+    /* absorb at the right: R = pre[i+1] + cbuf[segS[i+1], segE[i+1]) */
+    for (;;) { char t2[70]; int k = 0; for (; k < L && k < prel[i + 1]; k++) t2[k] = pre[i + 1][k];
+      long q = segS[i + 1]; for (; k < L && q < segE[i + 1]; k++, q++) t2[k] = cbuf[q];
+      if (k < L || memcmp(t2, w, L)) break;
+      int fromp = prel[i + 1] < L ? prel[i + 1] : L; memmove(pre[i + 1], pre[i + 1] + fromp, prel[i + 1] - fromp); prel[i + 1] -= fromp; segS[i + 1] += L - fromp; cnt[i]++; }
+  }
+  u64 h = 1469598103934665603ull;
+  for (int i = 0; i <= nb; i++) {
+    for (int k = 0; k < prel[i]; k++) { h ^= (unsigned char)pre[i][k]; h *= 1099511628211ull; }
+    for (long q = segS[i]; q < segE[i]; q++) { h ^= (unsigned char)cbuf[q]; h *= 1099511628211ull; }
+    h ^= 0x5bd1e995; h *= 1099511628211ull;
+    if (i < nb) { for (int k = 0; k < wl[i]; k++) { h ^= (unsigned char)wbuf[i][k]; h *= 1099511628211ull; } h ^= 0x9e37; h *= 1099511628211ull; }
+  }
+  h |= 1; pev++;
+  u64 sl = h & (PHS - 1);
+  while (ptab[sl].gen == pgen && ptab[sl].key != h) sl = (sl + 1) & (PHS - 1);
+  PSlot *ps = &ptab[sl];
+  if (ps->gen != pgen) { ps->gen = pgen; ps->key = h; ps->nocc = 0; }
+  Occ cur; cur.ev = pev; cur.t = T; cur.hp = HP; cur.nb = nb; for (int i = 0; i < nb; i++) cur.c[i] = cnt[i];
+  if (ps->nocc == 4) { memmove(&ps->o[0], &ps->o[1], 3 * sizeof(Occ)); ps->nocc = 3; }
+  ps->o[ps->nocc++] = cur;
+  if (ps->nocc < 4) return;
+  Occ *o = ps->o;
+  u64 dE = o[1].ev - o[0].ev; if (o[2].ev - o[1].ev != dE || o[3].ev - o[2].ev != dE) return;
+  long long dh = o[1].hp - o[0].hp; if (o[2].hp - o[1].hp != dh || o[3].hp - o[2].hp != dh) return;
+  long long d[MAXBIG]; int anyneg = 0;
+  for (int i = 0; i < nb; i++) { d[i] = (long long)(o[1].c[i] - o[0].c[i]);
+    if ((long long)(o[2].c[i] - o[1].c[i]) != d[i] || (long long)(o[3].c[i] - o[2].c[i]) != d[i]) return; if (d[i] < 0) anyneg = 1; }
+  u128 dt1 = o[1].t - o[0].t, dt2 = o[2].t - o[1].t, dt3 = o[3].t - o[2].t;
+  if (dt2 < dt1 || dt3 < dt2) return;          /* step counts grow (affine in growing counts) */
+  u128 e = dt2 - dt1; if (dt3 - dt2 != e) return;
+  /* r periods */
+  u64 r = (u64)1 << 50;
+  for (int i = 0; i < nb; i++) if (d[i] < 0) { u64 mg = 20 + 4 * (u64)(-d[i]); if (cnt[i] <= mg) return; u64 rr = (cnt[i] - mg) / (u64)(-d[i]); if (rr < r) r = rr; }
+  (void)anyneg;
+  /* do not overshoot MAX */
+  for (;;) { u128 add = (u128)r * dt3 + e * ((u128)r * (r + 1) / 2); if (T + add <= MAX || r <= 1) break; r /= 2; }
+  if (r < 1) return;
+  u128 add = (u128)r * dt3 + e * ((u128)r * (r + 1) / 2);
+  printf("JUMP T="); p128(stdout, T); printf(" period %llu events, r %llu, dT ", dE, r); p128(stdout, dt3); printf(" e "); p128(stdout, e);
+  printf(" d"); for (int i = 0; i < nb; i++) printf(" %lld", d[i]); printf(" counts"); for (int i = 0; i < nb; i++) printf(" %llu", cnt[i]);
+  for (int i = 0; i < nb; i++) bigp[i]->n = (u64)((long long)bigp[i]->n + (long long)r * d[i]);
+  T += add; HP += (long long)r * dh; njump++; jumpsteps += add;
+  printf(" -> T="); p128(stdout, T); printf("\n"); fflush(stdout);
+  pgen++;
+}
 static void pstk(Stk *s, int rev) {
   if (!rev) { for (long i = 0; i < s->n; i++) { Run *r = &s->v[i]; printf(" "); for (int b = r->len - 1; b >= 0; b--) putchar('0' + (int)((r->w >> b) & 1)); if (r->n > 1) printf("^%llu", r->n); } }
   else { for (long i = s->n - 1; i >= 0; i--) { Run *r = &s->v[i]; printf(" "); for (int b = 0; b < r->len; b++) putchar('0' + (int)((r->w >> b) & 1)); if (r->n > 1) printf("^%llu", r->n); } }
 }
-static long RC = 100; static int PROG; static double nextp = 1e6;
+static long RC = 100; static int PROG; static long EVT; static u64 lastsig; static double DFROM; static int SHAPE, wasatl, SHD, pwasatl; static int LW, LWT = 10, lwstate = -1; static double nextp = 1e6;
 int main(int argc, char **argv) {
   if (getenv("RC")) RC = atol(getenv("RC"));
   if (getenv("PROG")) PROG = 1;
+  if (getenv("EVT")) EVT = atol(getenv("EVT"));
+  if (getenv("DFROM")) DFROM = atof(getenv("DFROM"));
+  if (getenv("SHAPE")) SHAPE = atoi(getenv("SHAPE"));
+  if (getenv("SHD")) SHD = 1;
+  if (getenv("PERIOD")) { PERIOD = atoi(getenv("PERIOD")); if (PERIOD != 2) PERIOD = 1; ptab = calloc(PHS, sizeof(PSlot)); }
+  if (getenv("LW")) LW = atoi(getenv("LW"));
+  if (getenv("LWT")) LWT = atoi(getenv("LWT"));
   const char *spec = argv[1]; double maxs = atof(argv[2]); double chk = argc > 3 ? atof(argv[3]) : 0; long long rep = argc > 4 ? atoll(argv[4]) : 0; int dump = argc > 5 ? atoi(argv[5]) : 0;
   for (int st = 0; st < 6; st++) for (int k = 0; k < 2; k++) { const char *f = spec + st * 7 + 3 * k; H[st][k] = f[0] == '-';
     W[st][k] = H[st][k] ? 0 : f[0] - '0'; D[st][k] = f[1] == 'R' ? 1 : -1; S[st][k] = H[st][k] ? 0 : f[2] - 'A'; }
@@ -265,6 +382,18 @@ int main(int argc, char **argv) {
     hset = calloc(HS, sizeof(u64)); }
   if (chk > 0) { PSPAN = 1L << 27; pt = calloc(2 * PSPAN, 1); pp = plo = phi = PSPAN; }
   u128 MAX = (u128)maxs; Q = 0; HC = 0; HP = 0; T = 0;
+  if (getenv("INIT")) {   /* start from a tape written as by pstk: tokens in tape order, the head as [Sc]; T counts from 0 */
+    FILE *f = fopen(getenv("INIT"), "r"); static char line[1 << 20]; if (!f || !fgets(line, sizeof line, f)) { printf("bad INIT\n"); return 1; }
+    char *tok[1 << 16]; int nt = 0; for (char *t = strtok(line, " \n"); t && nt < (1 << 16); t = strtok(NULL, " \n")) tok[nt++] = t;
+    int hpos = -1; for (int i = 0; i < nt; i++) if (tok[i][0] == '[') hpos = i;
+    if (hpos < 0) { printf("INIT: no head\n"); return 1; }
+    Q = tok[hpos][1] - 'A'; HC = tok[hpos][2] - '0';
+    for (int i = 0; i < hpos; i++) { char *c = strchr(tok[i], '^'); u64 n = c ? strtoull(c + 1, 0, 10) : 1; int len = c ? (int)(c - tok[i]) : (int)strlen(tok[i]);
+      u64 w = 0; for (int b = 0; b < len; b++) w |= (u64)(tok[i][len - 1 - b] - '0') << b; Run r = { w, n, len }; rawpush(&St[0], r); }
+    for (int i = nt - 1; i > hpos; i--) { char *c = strchr(tok[i], '^'); u64 n = c ? strtoull(c + 1, 0, 10) : 1; int len = c ? (int)(c - tok[i]) : (int)strlen(tok[i]);
+      u64 w = 0; for (int b = 0; b < len; b++) w |= (u64)(tok[i][b] - '0') << b; Run r = { w, n, len }; rawpush(&St[1], r); }
+    fclose(f);
+  }
   double nextc = 1e6; u64 plain = 0; const char *why = "MAXSTEPS"; long long sweeps = 0; int lastdir = 0;
   for (;;) {
     if (T >= MAX) break;
@@ -284,13 +413,43 @@ int main(int argc, char **argv) {
     if (chk > 0 && (double)T <= chk && ((chained && (nchain % 100 == 0 || (double)T >= nextc)) || plain % 100000 == 0 || (double)T < 1e6)) {
       while (nextc <= (double)T) nextc *= 1.001;
       int rr = plain_to(T); if (rr) { printf("plain stopped %d\n", rr); chk = 0; } else compare(); }
+    if (EVT && (chained || plain % 4096 == 0)) {
+      u64 h = 1469598103934665603ull;
+      for (int sd = 0; sd < 2; sd++) { for (long i = 0; i < St[sd].n; i++) if (St[sd].v[i].n * St[sd].v[i].len >= (u64)EVT) { h ^= (u64)St[sd].v[i].len; h *= 1099511628211ull; } h ^= 77; h *= 1099511628211ull; }
+      if (h != lastsig) { lastsig = h;
+        printf("EVT T="); p128(stdout, T); printf(" HP %lld |", HP);
+        pstk(&St[0], 0); printf(" [%c%d]", 'A' + Q, HC); pstk(&St[1], 1); printf("\n"); fflush(stdout); }
+    }
+    if (LW && (chained || plain % 4096 == 0)) {
+      u64 mx = 0; for (int sd = 0; sd < 2; sd++) for (long i = 0; i < St[sd].n; i++) if (St[sd].v[i].len == LW && St[sd].v[i].n > mx) mx = St[sd].v[i].n;
+      int stt = mx >= (u64)LWT;
+      if (stt != lwstate) { lwstate = stt;
+        printf("LW%d T=", stt); p128(stdout, T); printf(" HP %lld maxcount %llu |", HP, mx);
+        pstk(&St[0], 0); printf(" [%c%d]", 'A' + Q, HC); pstk(&St[1], 1); printf("\n"); fflush(stdout); }
+    }
+    if (PERIOD) { int atl = St[PERIOD - 1].n == 0; if (atl && !pwasatl) period_event(MAX); pwasatl = atl; }
+    if (SHAPE) {
+      int atl = St[SHAPE - 1].n == 0;
+      if (atl && !wasatl && (double)T >= DFROM) {
+        u64 h = 1469598103934665603ull; char cb[4096]; int cl = 0;
+        h ^= Q * 7 + HC; h *= 1099511628211ull;
+        for (int sd = 0; sd < 2; sd++) { for (long i = 0; i < St[sd].n; i++) { Run *r = &St[sd].v[i];
+            h ^= r->w * 1315423911ull + r->len; h *= 1099511628211ull;
+            if (r->n >= 50) { if (cl < 4000) cl += sprintf(cb + cl, " %llu", r->n); h ^= 999; } else h ^= r->n;
+            h *= 1099511628211ull; } h ^= 55; h *= 1099511628211ull; }
+        printf("SH T="); p128(stdout, T); printf(" %016llx%s", h, cb);
+        if (SHD) { printf(" |"); pstk(&St[0], 0); printf(" [%c%d]", 'A' + Q, HC); pstk(&St[1], 1); }
+        printf("\n");
+      }
+      wasatl = atl;
+    }
     if (PROG && (double)T >= nextp) {
       while ((double)T >= nextp) nextp *= 1.3335214321633240;   /* 10^(1/8) */
       printf("PROG T="); p128(stdout, T); printf(" plain %llu chains %llu runs %ld+%ld HP %lld rules %llu |", plain, nchain, St[0].n, St[1].n, HP, nrules);
       pstk(&St[0], 0); printf(" [%c%d]", 'A' + Q, HC); pstk(&St[1], 1); printf("\n"); fflush(stdout);
       if (RF[0]) { fflush(RF[0]); fflush(RF[1]); }
     }
-    if (rep && chained && nchain % rep == 0) {
+    if (rep && chained && nchain % rep == 0 && (double)T >= DFROM) {
       printf("T="); p128(stdout, T); printf(" plain %llu chains %llu runs %ld+%ld HP %lld", plain, nchain, St[0].n, St[1].n, HP);
       if (dump) { printf(" |"); pstk(&St[0], 0); printf(" [%c%d]", 'A' + Q, HC); pstk(&St[1], 1); }
       printf("\n"); fflush(stdout);
@@ -299,7 +458,7 @@ int main(int argc, char **argv) {
   u128 sigma = HC; for (int sd = 0; sd < 2; sd++) for (long i = 0; i < St[sd].n; i++) sigma += (u128)St[sd].v[i].n * __builtin_popcountll(St[sd].v[i].w);
   printf("END %s T=", why); p128(stdout, T); printf(" sigma="); p128(stdout, sigma);
   printf(" state %c HP %lld plainsteps %llu chains %llu chainsteps ", 'A' + Q, HP, plain, nchain); p128(stdout, chainsteps);
-  printf(" runs %ld+%ld checks %lld mismatches %lld bigperiod_chains %llu distinct_rules %llu\n", St[0].n, St[1].n, nchk, nmis, nbig, nrules);
+  printf(" runs %ld+%ld checks %lld mismatches %lld bigperiod_chains %llu distinct_rules %llu jumps %llu jumpsteps ", St[0].n, St[1].n, nchk, nmis, nbig, nrules, njump); p128(stdout, jumpsteps); printf("\n");
   if (dump) { printf("TAPE"); pstk(&St[0], 0); printf(" [%c%d]", 'A' + Q, HC); pstk(&St[1], 1); printf("\n"); }
   return 0;
 }
