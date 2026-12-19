@@ -19,6 +19,7 @@ static void push(St*s, ll x){ if(s->n==s->cap){ s->cap=s->cap?2*s->cap:1024; s->
 static void bump(St*s){ if(s->n==0) push(s,0); else s->v[s->n-1]++; }
 static void ones(St*s, ll k){ for(ll i=0;i<k;i++) push(s,1); }
 static ll pop(St*s){ return s->v[--s->n]; }
+static ll zh7[16], dh7[16], nsw7=0;
 static St L,R; static int M, MACH; static ll lastanil=-1; static ll used7=0, rulecnt[64];
 #define TOP(s) ((s).v[(s).n-1])
 /* rule ids for statistics */
@@ -107,10 +108,12 @@ int main(int c,char**v){
     if(mode==6 && M==0 && R.n==0){ printf("t=%lld A_nil L:",i); for(ll j=L.n-1;j>=0;j--) printf(" %lld",L.v[j]); printf("\n"); }
     if(mode==6 && M==3 && L.n==0 && R.n){ static ll last=-1; static int prevend=0; /* print R after each A_nil */ if(lastanil>last){ last=lastanil; printf("   R:"); ll run=0; for(ll j=R.n-1;j>=0;j--){ if(R.v[j]==1){run++;continue;} printf(" %lld.%lld",run,R.v[j]); run=0;} if(run) printf(" %lld.$",run); printf("\n"); } }
     if(M==0 && R.n==0) lastanil=i;
+    if(mode==7 && M==3 && L.n==0 && R.n){ nsw7++; int z=0, dm=0; for(ll j=R.n-1;j>0;j--){ ll x=R.v[j], y=R.v[j-1]; if(x!=1 && y!=1 && j-1!=0) z++; if(x!=1 && x>dm) dm=x; } if(z>15) z=15; if(dm>15) dm=15; zh7[z]++; dh7[dm]++; }
     if(L.n>maxL) maxL=L.n;
     if(mode==0){ if(R.n && TOP(R)>maxRd) maxRd=TOP(R); if(M==3 && R.n && L.n) res[TOP(L)%3]++; }
     if(stepm()){ if(mode==1) printf("HALT\n"); else { printf("HALT at %lld: ",i); show(stdout);} return 0; }
   }
+  if(mode==7){ printf("sweeps %lld; zero-run pairs (excluding the bottom pair):",nsw7); for(int h=0;h<16;h++) printf(" %d:%lld",h,zh7[h]); printf("\nmax separator digit:"); for(int h=0;h<16;h++) printf(" %d:%lld",h,dh7[h]); printf("\n"); }
   if(mode==0){ printf("MACH %d N %lld maxL %lld maxRtop %lld usedR0branch7 %lld D-res %lld %lld %lld\nrules:",MACH,N,maxL,maxRd,used7,res[0],res[1],res[2]); for(int r=0;r<30;r++) printf(" %d:%lld",r,rulecnt[r]); printf("\n"); }
   return 0;
 }

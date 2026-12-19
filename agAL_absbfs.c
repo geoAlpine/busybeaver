@@ -16,11 +16,13 @@ static int K, MACH, DMAX=12, PRINT=0;
 /* letters: L side: 'z','P','1','2' -> we use 'z','P','a','b' to avoid clash with R digits; marker '^'
  * R side: '0'..'9',':',';'.. (digit d -> '0'+d) ; marker '$' ; modes 'A'..'E' */
 #define HS (1<<24)
-static char *q[1<<23]; static long qh=0,qt=0; static int PRIO=0; static long *bk[64]; static long bn[64], bcap[64]; static int prio_of(const char*w){ int m=0; const char*c=strchr(w,0); for(const char*x=w;*x;x++){ if(*x>='0'&&*x<='0'+40&&*x!='+'){ int d=*x-'0'; if(d>m&&d<64) m=d; } } (void)c; return m>63?63:m; } static long par[1<<23]; static long curidx=-1;
+static char *q[1<<23]; static long qh=0,qt=0; static int PRIO=0; static long *bk[64]; static long bn[64], bcap[64]; static int prio_of(const char*w){ int m=0; const char*x=w; while(*x && !(*x>='A'&&*x<='E')) x++; if(*x) x++; for(;*x;x++){ if(*x>='0'&&*x<='0'+16&&*x!='+'){ int d=*x-'0'; if(d>m) m=d; } } return m; } static long par[1<<23]; static long curidx=-1;
 static char *tab[HS]; static int ntab=0; static char *list[1<<21]; static int nlist=0;
 static unsigned hsh(const char*s){ unsigned h=2166136261u; for(int i=0;s[i];i++){ h^=(unsigned char)s[i]; h*=16777619u; } return h; }
 
-static int addw(const char*s,int n){ unsigned h=hsh(s)&(HS-1); while(tab[h]){ if(!strcmp(tab[h],s)) return 0; h=(h+1)&(HS-1);} char*c=strdup(s); tab[h]=c; if(qt>=(1<<23)){fprintf(stderr,"queue full\n"); exit(4);} par[qt]=curidx; q[qt]=c; if(PRIO){ int b=prio_of(c); if(bn[b]==bcap[b]){ bcap[b]=bcap[b]?2*bcap[b]:1024; bk[b]=realloc(bk[b],bcap[b]*sizeof(long)); } bk[b][bn[b]++]=qt; } qt++; return 1; }
+static int addw(const char*s,int n);
+static void halt_target(long idx);
+static int addw(const char*s,int n){ if(getenv("TARGET") && !strcmp(s,getenv("TARGET"))){ halt_target(curidx); } unsigned h=hsh(s)&(HS-1); while(tab[h]){ if(!strcmp(tab[h],s)) return 0; h=(h+1)&(HS-1);} char*c=strdup(s); tab[h]=c; if(qt>=(1<<23)){fprintf(stderr,"queue full\n"); exit(4);} par[qt]=curidx; q[qt]=c; if(PRIO){ int b=prio_of(c); if(bn[b]==bcap[b]){ bcap[b]=bcap[b]?2*bcap[b]:1024; bk[b]=realloc(bk[b],bcap[b]*sizeof(long)); } bk[b][bn[b]++]=qt; } qt++; return 1; }
 static int ismode(char c){ return c>='A'&&c<='E'; }
 static int added;
 static void addword_unused(const char*w,int n){ (void)w;(void)n; } static void addword_x(const char*w,int n){ for(int i=0;i+1<n;i++) if(w[i]=='+'&&w[i+1]=='+'){ fprintf(stderr,"++ bug\n"); exit(3);} for(int i=0;i+K<=n;i++){ (void)w; } }
@@ -48,6 +50,7 @@ static void rpush(Win*w,char c){ if(c=='+' && w->r[0]=='+') return; rpush0(w,c);
 static void lpop(Win*w){ memmove(w->l,w->l+1,w->nl-1); w->nl--; }
 static void rpop(Win*w){ memmove(w->r,w->r+1,w->nr-1); w->nr--; }
 /* class of a value after m>=1 bumps, from class c ('^' = empty stack: value m-1) */
+static void halt_target(long i){ halts++; printf("TARGET reached\n"); int d=0; while(i>=0 && d<2000){ printf("   <- %s\n",q[i]); i=par[i]; d++; } }
 /* refined classes: z=0, a=1, b=2 (exact); P>=3 =0, c>=4 =1, d>=5 =2 (mod 3) */
 static char bumpn(char c,int m){ int v; if(c=='^') v=m-1; else { int base= c=='z'?0: c=='a'?1: c=='b'?2: c=='P'?3: c=='c'?4:5; v=base+m; }
   if(v==0) return 'z'; if(v==1) return 'a'; if(v==2) return 'b'; return v%3==0?'P':v%3==1?'c':'d'; }
