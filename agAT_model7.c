@@ -266,7 +266,7 @@ static int model(long a0, long r0, long *k, long m) {
         if (depth > 0 && FT[depth - 1] == 2 && c == NONE) {   /* agAR LN end: the inner list bounces off the outer counter K (K plays the bouncer's t1):
                                        T = C(t1) C(t2) rest -> counter K + 4 t1 + LNE0, list C(t2+1) rest (C(t2+1) is restored as it is) */
             norule("LN end (bounce off the outer counter)"); mev("LNEND", c); hev(depth == 1 ? "LNEND0" : FT[depth-2] == 1 ? "LNJ0" : "LNN"); if (depth == 1 && nt >= 2 && T[1].ty == 0) { evk(T[1].v == 0 ? "LNEND depth0 t2=0 (k1 = 1)" : "LNEND depth0 t2>0"); if (T[1].v == 0) RF(3); } lastodd = "LNEND"; lastdepth = depth - 1; lnhit = 1;
-            if (getenv("DBG")) { fprintf(stderr, "DBGLN K=%ld T:", FC[depth-1]); for (long u = 0; u < nt && u < 5; u++) fprintf(stderr, " %c%ld", "CHEe"[T[u].ty], T[u].v); fprintf(stderr, "\n"); }
+            if (getenv("DBG")) { fprintf(stderr, "DBGLN d=%d parentFT=%d K=%ld T:", depth, depth >= 2 ? FT[depth-2] : -1, FC[depth-1]); for (long u = 0; u < nt && u < 5; u++) fprintf(stderr, " %c%ld", "CHEe"[T[u].ty], T[u].v); fprintf(stderr, "\n"); }
             if (!(nt >= 3 && T[0].ty == 0 && T[0].v >= 0 && T[1].ty == 0 && T[1].v >= 0)) { unk = "LN end: inner list not C C"; return 0; }
             if (T[1].v % 2) { unk = "LN end: t2 odd"; return 0; }
             depth--; free(FP[depth]);
@@ -279,6 +279,9 @@ static int model(long a0, long r0, long *k, long m) {
                 np = FN[depth]; memcpy(P, FP[depth], np * sizeof(long)); free(FP[depth]);
                 v = K + T[0].v + LJA; j = 1 + LJB; J = J_Q2; nz = 0; Z[nz++] = (Tok){0, T[1].v + 1 + LJC}; for (long u = 2 + LJD; u < nt; u++) Z[nz++] = T[u];
                 prerest = 0; continue; }
+            else if (FT[depth - 1] == 2 && !getenv("OLDLNINLN")) {   /* agAT: an LN end inside an LN frame: the LNN formula does NOT hold here
+                                       (306 / 306 machine mismatches in the fuzz search, AGAT §5); stop as unknown */
+                unk = "LN end inside an LN frame (LNN wrong here)"; return 0; }
             else {   /* agAR LNN: two counters inside a frame: K bounces off the frame's junction by absorption cycles (+2 each),
                         each cycle costs the outer counter one: K + 2 t1 + 1, outer counter - (t1 + 1) */
                 norule("LN end inside a frame"); { depth++; mev("LNN", c); depth--; } lastodd = "LNN"; lastdepth = depth;
@@ -536,7 +539,8 @@ int main(void) {
                 if (!ok) { unkc++; int f = -1; for (int u = 0; u < nur; u++) if (!strcmp(ureasons[u], unk)) f = u; if (f < 0 && nur < 64) { f = nur++; strcpy(ureasons[f], unk); ucount[f] = 0; } if (f >= 0) ucount[f]++; break; }
                 int nodd = 0; for (long u = 0; u < nout; u++) if (outk[u] % 2) nodd++;
                 if (nodd) odds++;
-                int outI = getenv("CHAINI1") ? (outk[0] % 2 || outk[0] < 2 || nodd > 1) : (outk[0] < 2 || nodd > 1 || (outk[0] % 2 && outa < 2));   /* agAR: I'' by default */
+                int outI = getenv("CHAINI3") ? (outk[0] < 1 || nodd > 1 || (outk[0] % 2 && outa < 2)) : getenv("CHAINI1") ? (outk[0] % 2 || outk[0] < 2 || nodd > 1) : (outk[0] < 2 || nodd > 1 || (outk[0] % 2 && outa < 2));   /* agAR: I'' by default */
+                if (outI && getenv("RAREOUT")) printf("RARE11 %ld %ld (next HOME outside the invariant)\n", A, R0);
                 if (outk[0] % 2) { nk1odd++; if (outa < mina_k1odd) mina_k1odd = outa; }
                 if (outI) { viol++; if (viol <= 5) { printf("OUTSIDE I'' it %ld a=%ld r=%ld k:", it, outa, outr); for (long u = 0; u < nout && u < 30; u++) printf(" %ld", outk[u]); printf("\n"); } }
                 if (outa == 0 && getenv("CHAINA0") && ++na0 >= atol(getenv("CHAINA0"))) { if (getenv("CHAINPRINT0")) { printf("%ld", outr); for (long u = 0; u < nout; u++) printf(" %ld", outk[u]); printf("\n"); } break; }
