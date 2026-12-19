@@ -71,6 +71,7 @@ static void emit(const char *fmt, ...) {
     memcpy(outbuf + outn, tmp, n); outn += n; outbuf[outn] = 0;
 }
 static Rule *addrule(const char *name, const char *P, const char *Q, int pos, int ind) {
+    if (nrules >= 510) { fprintf(stderr, "too many rules (rule_check holds 512)\n"); exit(5); }
     Rule *r = &rules[nrules]; memset(r, 0, sizeof *r); strcpy(r->name, name);
     char b[1 << 16]; strcpy(b, P); if (!pform(b, &r->P)) { fprintf(stderr, "pform P %s: %s\n", P, why); exit(4); }
     strcpy(b, Q); if (!pform(b, &r->Q)) { fprintf(stderr, "pform Q %s: %s\n", Q, why); exit(4); }
@@ -191,6 +192,7 @@ static int rotate(Cf *c, int side, char *pl) {
 typedef struct { char *s; size_t n, cap; } Buf;
 static void bput(Buf *b, const char *s) { size_t l = strlen(s); if (b->n + l + 2 > b->cap) { b->cap = (b->n + l + 2) * 2; b->s = realloc(b->s, b->cap); } memcpy(b->s + b->n, s, l); b->n += l; b->s[b->n++] = '\n'; b->s[b->n] = 0; }
 static int nexc; static const char *jobname;
+static int arrived, nowrap_after;   /* PAIR: the head has been on c (the life has ended); env NOWRAP_AFTER=1: no excursion rules after that */
 /* mode 0: stop at Q.  mode 1: excursion: stop when L is empty and the next move is left.  pair: wrap excursions from c+5
    (cpos = number of L cells at c, i.e. head at c+5 when exact L length == cpos+5) */
 static int run(Cf *c, const Cf *Q, int mode, int pair, long cpos, Buf *pf, int depth) {
@@ -212,12 +214,13 @@ static int run(Cf *c, const Cf *Q, int mode, int pair, long cpos, Buf *pf, int d
             if ((isvar(t->e) || t->sid) && rotate(c, 0, line)) { FLUSH; bput(pf, line); continue; }
             if (isvar(t->e) || t->sid) { FLUSH; if (!try_lw(c, line)) { fprintf(stderr, "%s: no left walk at %s\n", jobname, formstr(c)); return 0; } bput(pf, line); continue; }
             if (!step(c, 1)) { fprintf(stderr, "%s: step %s\n", jobname, why); return 0; }
-            acc++; continue;
+            acc++; if (pair && exact_len(&c->L) == cpos) arrived = 1;
+            continue;
         }
         long le = exact_len(&c->L);
         if (!step(c, 1)) { fprintf(stderr, "%s: step %s\n", jobname, why); return 0; }
         acc++;
-        if (pair && le == cpos + 5) {
+        if (pair && le == cpos + 5 && !(nowrap_after && arrived)) {
             FLUSH;
             /* excursion rule */
             Cf e; memset(&e, 0, sizeof e); e.st = c->st; for (int i = 0; i < c->R.n; i++) push(&e.R, c->R.v[i]); e.R.bnd = c->R.bnd;
@@ -239,6 +242,7 @@ static int run(Cf *c, const Cf *Q, int mode, int pair, long cpos, Buf *pf, int d
 int main(int argc, char **argv) {
     if (argc < 3) { fprintf(stderr, "usage: agBN_auto BASE JOBS [prefix]\n"); return 2; }
     if (argc > 3) prefix = argv[3];
+    nowrap_after = getenv("NOWRAP_AFTER") && atoi(getenv("NOWRAP_AFTER"));
     char *av[2] = {argv[0], argv[1]};
     FILE *so = stdout; stdout = stderr; int rc = rc_main(2, av); stdout = so;
     if (rc) { fprintf(stderr, "base file failed\n"); return 2; }
@@ -264,7 +268,7 @@ int main(int argc, char **argv) {
             long cpos = exact_len(&P.L); int pair = !strcmp(kind, "PAIR");
             if (pair && cpos != 0 && cpos != 6) { fprintf(stderr, "%s: PAIR needs P.L of 0 or 6 cells\n", name); return 3; }
             if (cpos == 6) cpos = 0;
-            Buf pf = {0}; Cf c; cfcopy(&P, &c);
+            Buf pf = {0}; Cf c; cfcopy(&P, &c); arrived = 0;
             if (!run(&c, &Q, 0, pair, cpos, &pf, 0)) { ok = 0; fprintf(stderr, "JOB %s FAILED\n", name); fputs(outbuf ? outbuf : "", stdout); continue; }
             char *Pt = strtok(Ps, "\n"), *Qt = strtok(Qs, "\n");
             emit("RULE %s DIRECT\nP %s\nQ %s\n%sEND\n", name, Pt, Qt, pf.s ? pf.s : "STEP 0\n");
