@@ -54,16 +54,13 @@ static TL pushRun(int t, long k, TL xs) {   /* new list */
     else { tl_push_back(&x, t, k); for (long i = 0; i < xs.n; i++) tl_push_back(&x, xs.t[i], xs.d[i]); }
     return x;
 }
-static TL encLDataL(BL z) {   /* recursive definition, done from the end */
-    TL r = tl_new();
-    for (long i = z.n - 1; i >= 0; i--) {
-        if (!z.b[i]) { if (r.n == 0) continue; TL y = tl_new(); tl_push_back(&y, L0, 0); for (long j = 0; j < r.n; j++) tl_push_back(&y, r.t[j], r.d[j]); tl_free(&r); r = y; }
-        else { TL y = pushRun(L1, 0, r); tl_free(&r); r = y; }
-    }
+static TL encLDataL(BL z) {   /* = the recursive definition: high zeros dropped, each 0 -> (L0,0), each run of 1s -> (L1, len-1) */
+    TL r = tl_new(); long n = z.n; while (n > 0 && !z.b[n - 1]) n--;
+    for (long i = 0; i < n;) { if (!z.b[i]) { tl_push_back(&r, L0, 0); i++; } else { long j = i; while (j < n && z.b[j]) j++; tl_push_back(&r, L1, j - i - 1); i = j; } }
     return r;
 }
 static BL decLDataL(TL L) { BL x = bl_new(0); for (long i = 0; i < L.n; i++) { BL p; if (L.t[i] == L0) p = bl_rep(1, 0); else if (L.t[i] == L1) p = bl_rep(L.d[i] + 1, 1); else continue; BL y = bl_cat(x, p); bl_free(&x); bl_free(&p); x = y; } return x; }
-static TL encRDataR(BL w) { TL r = tl_new(); for (long i = w.n - 1; i >= 0; i--) { TL y = pushRun(w.b[i] ? R1 : R0, 0, r); tl_free(&r); r = y; } return r; }
+static TL encRDataR(BL w) { TL r = tl_new(); for (long i = 0; i < w.n;) { long j = i; while (j < w.n && w.b[j] == w.b[i]) j++; tl_push_back(&r, w.b[i] ? R1 : R0, j - i - 1); i = j; } return r; }
 static BL decRDataR(TL R) { BL x = bl_new(0); for (long i = 0; i < R.n; i++) { if (R.t[i] == R5) continue; BL p = bl_rep(R.d[i] + 1, R.t[i] == R1); BL y = bl_cat(x, p); bl_free(&x); bl_free(&p); x = y; } return x; }
 static long countLeadingL0(TL L) { long i = 0; while (i < L.n && L.t[i] == L0) i++; return i; }
 
@@ -312,6 +309,7 @@ int main(int argc, char **argv) {
             { static int have = 0; static BL c0; static int sg0; int sg, w0; long bl, N; BL ca;
               if (cval(&o, &sg, &bl, &w0, &N, &ca)) {
                   if (kind == 5) { if (have) bl_free(&c0); c0 = ca; sg0 = sg; have = 1;
+                      if (getenv("CVAL") && bl < 64) { unsigned long long v = 0; for (long i = 0; i < bl; i++) v |= (unsigned long long)ca.b[i] << i; printf("  POSTC %c%llu\n", sg < 0 ? '-' : '+', v); }
                       printf("  POST c=%s2^%ld-ish (bitlen %ld)%s w0=%d N=%ld%s\n", sg < 0 ? "-" : "+", bl ? bl - 1 : 0, bl, (sg > 0 && bl == 1) ? " c=1!" : "", w0, N,
                              (sg > 0 && bl == 1 && !w0 && N % 2 == 0) ? "  => NEXT OVERFLOW HALTS" : ""); }
                   else if (have) { if (sg != sg0 || nat_cmp(ca, c0) != 0) { printf("  c CHANGED at macro %lld kind %d\n", k, kind); bl_free(&c0); c0 = ca; sg0 = sg; } else bl_free(&ca); }
@@ -341,6 +339,59 @@ int main(int argc, char **argv) {
             if (kind == 5) { done++; char fn[512]; snprintf(fn, sizeof fn, "%s/ov%ld.tape", dir, done); FILE *f = fopen(fn, "w");
                 long h, lo, hi; int st; eval_tape(&s, t, span, &h, &st, &lo, &hi); fprintf(f, "%c %ld ", 'A' + st, h - lo); for (long z = lo; z <= hi; z++) fputc('0' + t[z], f); fprintf(f, "\n"); fclose(f);
                 printf("overflow %ld written (%s)%s\n", done, fn, last_halt_branch ? " HALTING BRANCH" : ""); fflush(stdout); } }
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "ovmap")) {   /* the overflow-to-overflow map M(z, w0, N) -> (z'', w0', N'), z'' = X' + remB(w_hi'),
+                                                       iterated from the first overflow of s0's orbit; K overflows */
+        ov_print = 0; long K = atol(argv[2]); int verbose = argc > 3;
+        /* reach the first overflow input by stepMacro */
+        BL z; int w0; long N;
+        for (;;) { Sys o; int kind; BL w = decRDataR(s.R);
+            if (s.mode == B0 && !(s.R.n && s.R.t[0] == R5) && w.n >= 2 && !w.b[0]) { BL wh = bl_drop(w, 2); int full = !nat_pos(remB(wh)); if (full) { z = decLDataL(s.L); w0 = w.b[1]; N = wh.n + 1; bl_free(&wh); bl_free(&w); break; } bl_free(&wh); }
+            bl_free(&w); if (!stepMacro(&s, &o, &kind)) return 1; sys_free(&s); s = o; }
+        for (long k = 1; k <= K; k++) {
+            BL zt = trimB(z); long a = 0; while (a < zt.n && !zt.b[a]) a++;
+            if (verbose || k % 1000 == 0) { printf("ov %ld: N=%ld w0=%d a=%ld |z|=%ld\n", k, N, w0, a, zt.n); fflush(stdout); }
+            bl_free(&zt);
+            Sys o = resolveOverflow(z, w0, N);
+            if (last_halt_branch) { printf("HALTING BRANCH at overflow %ld (N=%ld)\n", k, N); return 1; }
+            BL w = decRDataR(o.R); if (o.mode != B0 || (o.R.n && o.R.t[0] == R5) || w.n < 2 || w.b[0]) { printf("unexpected output form at %ld\n", k); return 2; }
+            BL wh = bl_drop(w, 2), x = decLDataL(o.L), rm = remB(wh);
+            if (getenv("STATS")) {   /* post-overflow c' = X' - w_hi': sign, bit length; |X'|, |w_hi'| (bit lengths) */
+                int sg, w0p; long bl, Np; cval(&o, &sg, &bl, &w0p, &Np, 0);
+                long bx = x.n; while (bx > 0 && !x.b[bx - 1]) bx--; long bw = wh.n; while (bw > 0 && !wh.b[bw - 1]) bw--;
+                printf("STAT %ld N=%ld |z|=%ld a=%ld w0=%d -> N'=%ld w0'=%d c'%c bitlen=%ld |X'|=%ld |whi'|=%ld\n", k, N, (long)0, 0L, w0, Np, w0p, sg < 0 ? '-' : sg > 0 ? '+' : '0', bl, bx, bw);
+            }
+            /* z'' = x + rm (as a number); length N'' = |w| - 1 */
+            long Nn = w.n - 1; BL zn = bl_new(Nn + 2); int cy = 0; for (long i = 0; i < Nn + 2; i++) { int v = (i < x.n ? x.b[i] : 0) + (i < rm.n ? rm.b[i] : 0) + cy; zn.b[i] = v & 1; cy = v >> 1; }
+            long top = Nn + 2; while (top > 0 && !zn.b[top - 1]) top--; if (top > Nn) { printf("z'' >= 2^N'' at %ld (ValidState would be broken)\n", k); return 3; }
+            zn.n = Nn; bl_free(&z); z = zn; w0 = w.b[1]; N = Nn;
+            bl_free(&w); bl_free(&wh); bl_free(&x); bl_free(&rm); sys_free(&o);
+        }
+        printf("no halting branch in %ld overflows; last N=%ld\n", K, N); return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "pretape")) {   /* the pre-overflow B0 state for (z decimal, w0, N), as a tape */
+        unsigned long long zv = strtoull(argv[2], 0, 10); int w0 = atoi(argv[3]); long N = atol(argv[4]);
+        BL z = bl_new(N); for (long i = 0; i < N && i < 64; i++) z.b[i] = (zv >> i) & 1;
+        BL w = bl_new(N + 1); w.b[0] = 0; w.b[1] = w0; for (long i = 2; i < N + 1; i++) w.b[i] = 1;
+        Sys t0 = mk(B0, encLDataL(z), encRDataR(w));
+        long span = 1L << 22; unsigned char *t = malloc(span); long h, lo, hi; int st; eval_tape(&t0, t, span, &h, &st, &lo, &hi);
+        printf("%c %ld ", 'A' + st, h - lo); for (long q = lo; q <= hi; q++) putchar('0' + t[q]); printf("\n");
+        ov_print = 1; Sys o = resolveOverflow(z, w0, N); int sg, w0p; long bl, Np; if (cval(&o, &sg, &bl, &w0p, &Np, 0)) fprintf(stderr, "post: c'%c bitlen %ld w0'=%d N'=%ld\n", sg < 0 ? '-' : '+', bl, w0p, Np);
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "brute")) {   /* all inputs (z, w0, N) of resolveOverflow with 0 < z < 2^N: is the output ever c=1, w0=0, N even? */
+        ov_print = 0; long N1 = atol(argv[2]), N2 = atol(argv[3]);
+        for (long N = N1; N <= N2; N++) { long long hits = 0, tot = 0, c1 = 0;
+            for (int w0 = 0; w0 < 2; w0++) for (unsigned long long zv = 1; zv < (1ULL << N); zv++) {
+                BL z = bl_new(N); for (long i = 0; i < N; i++) z.b[i] = (zv >> i) & 1;
+                Sys o = resolveOverflow(z, w0, N); bl_free(&z); tot++;
+                if (last_halt_branch) { sys_free(&o); continue; }
+                int sg, w0p; long bl, Np;
+                if (!cval(&o, &sg, &bl, &w0p, &Np, 0)) { printf("N=%ld z=%llu w0=%d: output not a plain B0\n", N, zv, w0); sys_free(&o); continue; }
+                if (sg > 0 && bl == 1) { c1++; if (getenv("LIST")) { printf("  c'=1: N=%ld w0=%d z=", N, w0); for (long i = N - 1; i >= 0; i--) putchar('0' + ((zv >> i) & 1)); printf(" -> w0'=%d N'=%ld\n", w0p, Np); } if (!w0p && Np % 2 == 0) { hits++; if (hits <= 5) printf("  HIT N=%ld w0=%d z=%llu -> N'=%ld\n", N, w0, zv, Np); } }
+                sys_free(&o); }
+            printf("N=%ld: %lld inputs, c'=1 in %lld, c'=1 & w0'=0 & N' even in %lld\n", N, tot, c1, hits); fflush(stdout); }
         return 0;
     }
     fprintf(stderr, "usage\n"); return 2;
