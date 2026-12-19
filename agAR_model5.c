@@ -447,7 +447,7 @@ int main(void) {
     char ureasons[64][64]; long ucount[64]; int nur = 0;
     long chain = getenv("CHAIN") ? atol(getenv("CHAIN")) : 0;
     if (chain) {   /* agAI: model-only chains HOME -> HOME (no machine): I' check at every HOME, unknown reasons */
-        long tr = 0, viol = 0, unkc = 0, odds = 0; long maxm = 0, na0 = 0;
+        long tr = 0, viol = 0, unkc = 0, odds = 0; long maxm = 0, na0 = 0, nk1odd = 0, mina_k1odd = 1L << 60;
         while (fgets(buf, 1 << 20, stdin)) {
             int n = 0; char *s = buf, *e; long R0 = strtol(s, &e, 10); if (e == s) continue; s = e;
             for (;;) { long v = strtol(s, &e, 10); if (e == s) break; in[n++] = v; s = e; }
@@ -457,7 +457,9 @@ int main(void) {
                 if (!ok) { unkc++; int f = -1; for (int u = 0; u < nur; u++) if (!strcmp(ureasons[u], unk)) f = u; if (f < 0 && nur < 64) { f = nur++; strcpy(ureasons[f], unk); ucount[f] = 0; } if (f >= 0) ucount[f]++; break; }
                 int nodd = 0; for (long u = 0; u < nout; u++) if (outk[u] % 2) nodd++;
                 if (nodd) odds++;
-                if (outk[0] % 2 || outk[0] < 2 || nodd > 1) { viol++; if (viol <= 5) { printf("OUTSIDE I' it %ld a=%ld r=%ld k:", it, outa, outr); for (long u = 0; u < nout && u < 30; u++) printf(" %ld", outk[u]); printf("\n"); } }
+                int outI = getenv("CHAINI1") ? (outk[0] % 2 || outk[0] < 2 || nodd > 1) : (outk[0] < 2 || nodd > 1 || (outk[0] % 2 && outa < 2));   /* agAR: I'' by default */
+                if (outk[0] % 2) { nk1odd++; if (outa < mina_k1odd) mina_k1odd = outa; }
+                if (outI) { viol++; if (viol <= 5) { printf("OUTSIDE I'' it %ld a=%ld r=%ld k:", it, outa, outr); for (long u = 0; u < nout && u < 30; u++) printf(" %ld", outk[u]); printf("\n"); } }
                 if (outa == 0 && getenv("CHAINA0") && ++na0 >= atol(getenv("CHAINA0"))) { if (getenv("CHAINPRINT0")) { printf("%ld", outr); for (long u = 0; u < nout; u++) printf(" %ld", outk[u]); printf("\n"); } break; }
                 if (getenv("CHAINPRINT0") && outa == 0) { printf("%ld", outr); for (long u = 0; u < nout; u++) printf(" %ld", outk[u]); printf("\n"); }
                 if (nout > MAXT / 2) break;
@@ -465,7 +467,7 @@ int main(void) {
                 A = outa; R0 = outr; n = nout; for (long u = 0; u < nout; u++) in[u] = outk[u];
             }
         }
-        printf("CHAIN transitions %ld unknown %ld outsideI' %ld homes-with-odd %ld maxdepth %ld maxm %ld\n", tr, unkc, viol, odds, maxdepth, maxm);
+        printf("CHAIN transitions %ld unknown %ld outside-I'' %ld homes-with-odd %ld k1-odd %ld (min a %ld) maxdepth %ld maxm %ld\n", tr, unkc, viol, odds, nk1odd, nk1odd ? mina_k1odd : -1, maxdepth, maxm);
         for (int u = 0; u < nur; u++) printf("  unknown: %-44s %ld\n", ureasons[u], ucount[u]);
         return 0;
     }
