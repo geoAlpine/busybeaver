@@ -207,6 +207,15 @@ INDSTEP
 STEP 6
 APPLY RWB1
 END
+# RA01: RA followed by 0 1 (the same walk; the 1 only fixes the checker's canonical form)
+RULE RA01 INDUCTION n
+P A | 011011^n 0 1
+Q A 100100^n | 0 1
+BASE
+INDSTEP
+STEP 6
+APPLY RA01
+END
 # ---- the PARTIAL SWEEPS (after the bouncer).  Records (D at the junction between the restored list and the rest Z):
 #   X(w) = ... (001)^w 1001 D | Z          Y(w) = ... (001)^w 0001 001 D | Z
 # YL: the left start at a Y record: the started element 001 and its separator are complemented
@@ -268,4 +277,124 @@ STEP 2
 APPLY RWB1 n:=n+1
 STEP 4
 APPLY RWBO n:=p
+END
+# ---- BE2: the bouncer meets the separator 0111 of the segment it was eating; the next segment is y3 = 2m+2 >= 2.
+RULE BE2 DIRECT
+P D $ 001^2n 001 001 | 0111 011 011 011011^m 0111 011
+Q A $ 001^2n 001 001 001 001 001 01 001001^m 001001 001001 000 |
+STEP 1
+APPLY LWD n:=2n+1
+STEP 4
+APPLY RWB n:=n+1
+STEP 1
+APPLY LWD n:=2n+2
+STEP 4
+APPLY RWBO n:=n+1
+STEP 2
+APPLY LWD n:=2n+4
+STEP 4
+APPLY RWBO n:=n+2
+STEP 4
+APPLY RA1 n:=m+1
+APPLY LW n:=2m+3
+STEP 2
+APPLY RWB n:=m+2
+APPLY LB n:=2m+4
+STEP 2
+APPLY RWB1 n:=m+2
+STEP 3
+END
+# ---- BE0: as BE2 when the next segment is y3 = 0 (its complement is 0111): y3 is restored as (001)^2 000
+RULE BE0 DIRECT
+P D $ 001^2n 001 001 | 0111 0111 011
+Q A $ 001^2n 001 001 001 001 001 01 001001 000 |
+STEP 1
+APPLY LWD n:=2n+1
+STEP 4
+APPLY RWB n:=n+1
+STEP 1
+APPLY LWD n:=2n+2
+STEP 4
+APPLY RWBO n:=n+1
+STEP 2
+APPLY LWD n:=2n+4
+STEP 4
+APPLY RWBO n:=n+2
+STEP 4
+APPLY LW n:=1
+STEP 2
+APPLY RWB n:=1
+APPLY LB n:=2
+STEP 2
+APPLY RWB1 n:=1
+STEP 3
+END
+# ---- the END MARKER.  The rest Z is "010 $" when every element has been taken.
+# TR1: the right end of the sweep that started at Q2(v,j) with Z = 010 $: SW turned the 00 into 01, so the element j
+#      reads (011)^(j+2) 0 $ (j = 2p+1).  Result: the record T1 = ... (001)^v 0001 (001)^(j+2) D | $
+RULE TR1 DIRECT
+P A 1000 | 011 011011^p 011011 0 $
+Q D 1000 1 001001^p 001001 001 | $
+APPLY RAo n:=p+1
+STEP 1
+END
+# T1L: the left start at T1 (the last element has 2p+3 blocks)
+RULE T1L DIRECT
+P D 1 0001 001^2p 001 001 001 | $
+Q A 1 | 011011^p 011011 011011 0 $
+STEP 1
+APPLY LW0 n:=2p+3
+STEP 3
+END
+# T1R: the right end of the sweep from T1 (SW wrote 01 after the last element): the record T2 = ... (001)^(2p+4) 0 D | $
+RULE T1R DIRECT
+P A 1000 | 011011^p 011011 011011 01 $
+Q D 1000 1 001001^p 001001 001001 0 | $
+APPLY RA01 n:=p+2
+STEP 2
+END
+# T2L: the left start at T2 = ... 1 0001 (001)^(2p+4) 0 D | $
+RULE T2L DIRECT
+P D 1 0001 001^2p 001 001 001 001 0 | $
+Q A 1 | 011011^p 011011 011011 0011 01 $
+STEP 7
+APPLY LW0 n:=2p+3
+STEP 3
+END
+# ---- BE0t: as BE0 when the rest after y3 = 0 is the end marker (N = 3): the record T1 with a single element
+RULE BE0t DIRECT
+P D $ 001^2n 001 001 | 0111 0111 010 $
+Q D $ 001^2n 001 001 001 001 001 01 001 001 001 | $
+STEP 1
+APPLY LWD n:=2n+1
+STEP 4
+APPLY RWB n:=n+1
+STEP 1
+APPLY LWD n:=2n+2
+STEP 4
+APPLY RWBO n:=n+1
+STEP 2
+APPLY LWD n:=2n+4
+STEP 4
+APPLY RWBO n:=n+2
+STEP 4
+APPLY LW n:=1
+STEP 2
+APPLY RWB n:=1
+APPLY LB n:=2
+STEP 2
+APPLY RWB n:=1
+STEP 3
+END
+# T1F: the sweep at T1 when its element (3 blocks) is the only element (N = 3): the counter loses one block
+RULE T1F DIRECT
+P D 001 01 001 001 001 | $
+Q D 01 001 001 001 001 0 | $
+STEP 51
+END
+# T2F: the sweep at T2 when its element is the only element: HOME(c-1, [4], 0)
+RULE T2F DIRECT
+P D 001 01 001 001 001 001 0 | $
+Q D 01 001 001 001 001 0001 0 | $
+STEP 61
 END
