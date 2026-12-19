@@ -55,7 +55,16 @@ static void cellstr(char *b, const unsigned char *c, int n, int rev) {   /* toke
 #define CB 300
 #define AH 400
 #define SCR (CB + AH + 64 * 8 + 16)
-static long long nattempt; static char tplres[200]; static const char *PFX = "";
+#define FCN (1 << 22)
+static unsigned long long fcache[FCN]; static long nfc;
+static int nofc = -1;
+static void fcadd(unsigned long long h) { if (nofc < 0) nofc = getenv("NOFC") != 0; if (nofc || nfc > FCN / 2) return; unsigned long long sl = h & (FCN - 1); while (fcache[sl]) { if (fcache[sl] == h) return; sl = (sl + 1) & (FCN - 1); } fcache[sl] = h; nfc++; }
+static long long nattempt; static long skip[2];
+static long vdist(const Side *s) {   /* literal cells between the head and the nearest variable item (huge if none) */
+    long n = 0;
+    for (int i = s->n - 1; i >= 0; i--) { const It *x = &s->v[i]; if (isvar(x->e) || x->sid) return n; n += (long)x->len * x->e.k; if (n > 100000000L) break; }
+    return 1L << 40;
+} static char tplres[200]; static const char *PFX = "";
 static void stripz(Side *s) {   /* drop blank cells at a $ end (identity of strings; rule_check's canonical form does the same) */
     if (!s->bnd) return; int z = 0;
     while (z < s->n && !isvar(s->v[z].e) && !s->v[z].sid) { const It *x = &s->v[z]; int allz = 1; for (int j = 0; j < x->len; j++) if (x->w[j] != '0') allz = 0; if (!allz || !x->e.k) { if (!allz) break; } z++; }
@@ -77,6 +86,14 @@ static int try_chain(Cf *c, int dir, int verbose) {
     int a = na;  /* number of ahead lits */
     int a0 = a; while (a0 - p >= 0) { int ok = 1; for (int i = 0; i < p; i++) if (ac[a0 - p + i] != Xo[i]) ok = 0; if (!ok) break; a0 -= p; }
     if (a0 > 64) return 0;
+    /* failure cache: the same local window (state, ahead cells, block word, behind cells) fails again */
+    unsigned long long hk = 1469598103934665603ull;
+#define HK(x) do { hk ^= (unsigned long long)(x); hk *= 1099511628211ull; } while (0)
+    HK(dir); HK(c->st); HK(na); for (int i = 0; i < na; i++) HK(ac[i]); HK(p); for (int i = 0; i < p; i++) HK(Xo[i]); HK(nb); HK(bbnd); HK(bvar >= 0);
+    for (int i = 0; i < nb; i++) HK(bc[i]);
+    for (int i = 0; i < NV; i++) HK(X->e.c[i]);
+    hk |= 1;
+    { unsigned long long sl = hk & (FCN - 1); while (fcache[sl]) { if (fcache[sl] == hk) return 0; sl = (sl + 1) & (FCN - 1); } }
     nattempt++;
     /* scratch in outward coordinates u, index u + CB */
     static unsigned char s0[SCR], s1[SCR];
@@ -84,7 +101,7 @@ static int try_chain(Cf *c, int dir, int verbose) {
     int padded = 0;
     if (bbnd) { ulo_av = h0 - CB; padded = 1; }
     if (bvar >= 0 || !bbnd) { ulo_av = h0 - nb; padded = 0; }
-    int umax = h0 + a + 6 * p; if (umax + CB >= SCR) return 0;
+    int umax = h0 + a + 6 * p; if (umax + CB >= SCR) { fcadd(hk); return 0; }
     memset(s0, 0, SCR);
     for (int k = 0; k < CB; k++) { int u = h0 - 1 - k; s0[u + CB] = k < nb ? bc[k] : 0; }
     for (int k = 0; k < a; k++) s0[h0 + k + CB] = ac[k];
@@ -93,12 +110,12 @@ static int try_chain(Cf *c, int dir, int verbose) {
     int u = 0, st = c->st, lo = 0, hi = 0; long s = 0, lim = 4000 + 400L * p; int sgn = dir ? 1 : -1;
     int done[5] = {0};
     for (;;) {
-        if (u < ulo_av || u >= umax) return 0;
+        if (u < ulo_av || u >= umax) { fcadd(hk); return 0; }
         int x = s1[u + CB];
-        if (HL[st][x]) return 0;
+        if (HL[st][x]) { fcadd(hk); return 0; }
         s1[u + CB] = W[st][x]; u += MV[st][x] * sgn; st = NX[st][x]; s++;
         if (u < lo) lo = u; if (u > hi) hi = u;
-        if (s > lim) return 0;
+        if (s > lim) { fcadd(hk); return 0; }
         if (st != c->st || u <= 0 || (u % p) != 0 || u / p > 4 || done[u / p]) continue;
         int j = u / p, P = u; done[j] = 1;
         if (P > 32) continue;
@@ -196,21 +213,36 @@ static void sumside(FILE *f, const Side *s, int rev) {   /* compact: literal str
         fprintf(f, "^(%ldm+%ldn)", x->e.c[1], x->e.c[0]); }
     if (k) fprintf(f, " #%d", k);
 }
-static char *formtext(Cf *c) {   /* canonical form as a rule_check form line, literal cells grouped 32 per token */
+static void emitlits(char *b, size_t *n, const char *r, int L) {   /* literal cells as tokens: periodic stretches as w^k, others 32 per token */
+    int i = 0, run = 0;
+    while (i < L) {
+        int bp = 0, bk = 0;
+        for (int p = 1; p <= 32 && i + 2 * p <= L; p++) { int k = 1; while (i + (k + 1) * p <= L && !memcmp(r + i, r + i + k * p, p)) k++; if (k >= 2 && k * p > bk * bp) { bp = p; bk = k; } }
+        if (bp && bk * bp >= 64) { *n += sprintf(b + *n, " %.*s^%d", bp, r + i, bk); i += bk * bp; run = 0; continue; }
+        if (run % 32 == 0) b[(*n)++] = ' '; b[(*n)++] = r[i++]; run++;
+    }
+}
+static char *formtext(Cf *c) {   /* canonical form as a rule_check form line (at most ~1000 tokens: rule_check reads 1024) */
     canon(&c->L); canon(&c->R);
     size_t cap = 64 + 40 * (size_t)(c->L.n + c->R.n) + 4096; char *b = malloc(cap); size_t n = 0;
+    char *r = malloc(c->L.n + c->R.n + 8); int rl = 0;
     n += sprintf(b + n, "%c%s", 'A' + c->st, c->L.bnd ? " $" : "");
     for (int sd = 0; sd < 2; sd++) {
-        const Side *S = sd ? &c->R : &c->L; int run = 0;
+        const Side *S = sd ? &c->R : &c->L;
         if (sd) { n += sprintf(b + n, " |"); }
         for (int jj = 0; jj < S->n; jj++) { int i = sd ? S->n - 1 - jj : jj; const It *x = &S->v[i];
-            if (!isvar(x->e) && x->len == 1 && x->e.k == 1) { if (run % 32 == 0) b[n++] = ' '; b[n++] = x->w[0]; run++; continue; }
-            run = 0; b[n++] = ' ';
+            if (!isvar(x->e) && x->len == 1 && x->e.k == 1) { r[rl++] = x->w[0]; continue; }
+            if (rl) { emitlits(b, &n, r, rl); rl = 0; }
+            b[n++] = ' ';
             for (int a = 0; a < x->len; a++) b[n++] = x->w[sd ? x->len - 1 - a : a];
             if (isvar(x->e) || x->e.k != 1) { char eb[200]; Ex e = x->e; exstr(e, 0, 1, eb); n += sprintf(b + n, "^%s", eb); }
         }
+        if (rl) { emitlits(b, &n, r, rl); rl = 0; }
     }
-    n += sprintf(b + n, "%s", c->R.bnd ? " $" : ""); b[n] = 0; return b;
+    n += sprintf(b + n, "%s", c->R.bnd ? " $" : ""); b[n] = 0; free(r);
+    int nt = 0; for (size_t i = 0; i < n; i++) if (b[i] == ' ') nt++;
+    if (nt > 1000) { fprintf(stderr, "formtext: %d tokens (rule_check reads at most 1024)\n", nt); exit(1); }
+    return b;
 }
 static int verify_seg(const char *P, const char *body, const char *Q, Cf *mine) {   /* run the segment exactly as rule_check does */
     char *b = malloc(strlen(body) + 8); strcpy(b, body); strcat(b, "END\n");
@@ -233,7 +265,9 @@ static char *tapestr(const Cf *c, long vm, long vn, long vp) {
     for (int sd = 0; sd < 2; sd++) {
         const Side *S = sd ? &c->R : &c->L;
         if (sd) { if (n + 4 > cap) { cap *= 2; b = realloc(b, cap); } b[n++] = '['; b[n++] = 'A' + c->st; b[n++] = ']'; }
-        for (int jj = 0; jj < S->n; jj++) { int i = sd ? S->n - 1 - jj : jj; const It *x = &S->v[i];
+        int z = 0;   /* skip blank literal items at the $ end (far end = index 0 on both sides) */
+        if (S->bnd) while (z < S->n && !isvar(S->v[z].e) && !S->v[z].sid && !memchr(S->v[z].w, '1', S->v[z].len)) z++;
+        for (int jj = 0; jj < S->n - z; jj++) { int i = sd ? S->n - 1 - jj : jj + z; const It *x = &S->v[i];
             long e = x->e.k; for (int v = 0; v < NV; v++) e += x->e.c[v] * val[v];
             for (long r = 0; r < e; r++) for (int a = 0; a < x->len; a++) { if (n + 4 > cap) { cap *= 2; b = realloc(b, cap); } b[n++] = x->w[sd ? x->len - 1 - a : a]; }
         }
@@ -256,7 +290,7 @@ static Tpl tpl[8]; static int ntpl;
 static char *tsub(const Cf *T, long x, long y) { Ex S[NV]; ident(S); S[1] = (Ex){{0}, x}; S[0] = (Ex){{0}, y}; Cf g; subst(T, S, &g); char *r = tapestr(&g, 0, 0, 0); sfree(&g.L); sfree(&g.R); return r; }
 static void tpl_init(void) {
     char *e = getenv("TEMPL"); if (!e) return; char *d = strdup(e);
-    for (char *q = strtok(d, ","); q; q = strtok(0, ",")) { char *eq = strchr(q, '='); *eq = 0; Tpl *t = &tpl[ntpl++]; strcpy(t->name, q);
+    char *sv; for (char *q = strtok_r(d, ",", &sv); q; q = strtok_r(0, ",", &sv)) { char *eq = strchr(q, '='); *eq = 0; Tpl *t = &tpl[ntpl++]; strcpy(t->name, q);
         char *txt = readline1(eq + 1); txt[strcspn(txt, "\n")] = 0; if (!pform(txt, &t->T)) { fprintf(stderr, "TEMPL %s: %s\n", q, why); exit(2); }
         t->s0 = tsub(&t->T, 0, 0); char *s10 = tsub(&t->T, 1, 0), *s01 = tsub(&t->T, 0, 1);
         int i = 0; while (t->s0[i] && t->s0[i] == s10[i]) i++; t->iu = i; t->lu = strlen(s10) - strlen(t->s0);
@@ -296,6 +330,8 @@ static int tpl_match(Cf *c, char *res) {   /* c has variable n only (one variabl
 static char *readline1(const char *fn) { FILE *f = fopen(fn, "r"); if (!f) { perror(fn); exit(2); } static char b[1 << 20]; char *r = malloc(1 << 20); if (!fgets(b, sizeof b, f)) exit(2); fclose(f); strcpy(r, b); return r; }
 int main(int argc, char **argv) {
     if (argc < 4) { fprintf(stderr, "usage\n"); return 2; }
+    if (!strcmp(argv[1], "--tplinfo")) {   /* env TEMPL: print name s0 iu iv uw vw per template */
+        tpl_init(); for (int k = 0; k < ntpl; k++) printf("%s %s %d %d %s %s\n", tpl[k].name, tpl[k].s0, tpl[k].iu, tpl[k].iv, tpl[k].uw, tpl[k].vw); return 0; }
     if (!strcmp(argv[1], "--subst")) {   /* --subst FORMFILE "v:=expr ..." : print the canonical form of the substituted form */
         char *t = readline1(argv[2]); t[strcspn(t, "\n")] = 0; Cf f; if (!pform(t, &f)) { fprintf(stderr, "%s\n", why); return 2; }
         char *tk[8]; int nt = 0; char *sb = strdup(argv[3]); for (char *q = strtok(sb, " "); q && nt < 8; q = strtok(0, " ")) tk[nt++] = q;
@@ -331,13 +367,21 @@ int main(int argc, char **argv) {
         if (getenv("PROGR") && it % atoll(getenv("PROGR")) == 0) { fprintf(stderr, "it %lld ev %ld steps %lld applies %lld rules %d attempts %lld: %c", it, ev, totsteps, napply, ncr, nattempt, 'A'+c.st); sumside(stderr, &c.L, 0); fprintf(stderr, " |"); sumside(stderr, &c.R, 1); fprintf(stderr, "\n"); }
         /* chain attempts */
         int done = 0;
-        { int var, bnd; static unsigned char tmp[AH + 8];
-          int na = outcells(&c.R, tmp, AH, &var, &bnd); if (var >= 0 && na < AH && try_chain(&c, 1, verbose)) done = 1;
-          if (!done) { na = outcells(&c.L, tmp, AH, &var, &bnd); if (var >= 0 && na < AH && try_chain(&c, 0, verbose)) done = 1; } }
+        { /* a side is scanned again only when the head may have come within AH cells of a variable item */
+          if (--skip[1] <= 0) { long d = vdist(&c.R); if (d < AH) { if (try_chain(&c, 1, verbose)) done = 1; skip[1] = 0; } else skip[1] = d - AH + 1; }
+          if (!done && --skip[0] <= 0) { long d = vdist(&c.L); if (d < AH) { if (try_chain(&c, 0, verbose)) done = 1; skip[0] = 0; } else skip[0] = d - AH + 1; }
+          if (done) skip[0] = skip[1] = 0; }
         if (done) { sinceseg++;
-            if (sinceseg >= SEG) { flush_steps(); if (nseg == MAXSEG - 1) { fprintf(stderr, "too many segments\n"); return 1; }
+            int idem = 0;
+            if (sinceseg >= SEG) {   /* close a segment only where the canonical text reads back the same (canon is not idempotent at $ ends) */
+                Cf cp = c; Side l = {0}, r = {0}; for (int i = 0; i < c.L.n; i++) push(&l, c.L.v[i]); l.bnd = c.L.bnd; for (int i = 0; i < c.R.n; i++) push(&r, c.R.v[i]); r.bnd = c.R.bnd;
+                cp.L = l; cp.R = r; char *t1 = formtext(&cp); char *tb = strdup(t1); Cf f2; if (pform(tb, &f2)) { Ex Id[NV]; ident(Id); Cf g; subst(&f2, Id, &g); char *t2 = formtext(&g); idem = !strcmp(t1, t2);
+                    if (!idem && getenv("IDEMDBG")) { static int shown; if (shown++ < 2) { int i = 0; while (t1[i] == t2[i]) i++; int a0 = i > 150 ? i - 150 : 0; fprintf(stderr, "NONIDEM at %d\nT1 %.400s\nT2 %.400s\n", i, t1 + a0, t2 + a0); } }
+                    free(t2); }
+                free(t1); free(tb); sfree(&cp.L); sfree(&cp.R); }
+            if (sinceseg >= SEG && idem) { flush_steps(); if (nseg == MAXSEG - 1) { fprintf(stderr, "too many segments\n"); return 1; }
                 segP[nseg] = nseg ? segQ[nseg - 1] : strdup(ptxt0); segQ[nseg] = formtext(&c); segB[nseg] = out ? strdup(out) : strdup("");
-                if (!verify_seg(segP[nseg], segB[nseg], segQ[nseg], &c)) { fprintf(stderr, "segment %d fails\n", nseg); return 1; }
+                if (getenv("VERIFY") && !verify_seg(segP[nseg], segB[nseg], segQ[nseg], &c)) { fprintf(stderr, "segment %d fails\n", nseg); return 1; }
                 nseg++;
                 outn = 0; if (out) out[0] = 0; sinceseg = 0; }
             continue; }
@@ -354,6 +398,18 @@ int main(int argc, char **argv) {
         fprintf(o, "RULE %sC%d INDUCTION n\n%sBASE\nINDSTEP\nSTEP %ld\nAPPLY %sC%d\nEND\n", PFX, i, t, s, PFX, i); free(t); }
     const char *nm = getenv("NAME") ? getenv("NAME") : "PERIOD";
     segP[nseg] = nseg ? segQ[nseg - 1] : strdup(ptxt0); segQ[nseg] = formtext(&c); segB[nseg] = out ? strdup(out) : strdup(""); nseg++;
+    if (getenv("FORMS")) {   /* a chain of FORMs ending in the template form G_<type><parity>_0 */
+        if (ok != 3) { fprintf(stderr, "FORMS needs a template match\n"); return 1; }
+        char ty[8]; long a, b, y; if (sscanf(tplres, "%7s m:=%ldn+%ld n:=%ld", ty, &a, &b, &y) != 4) { fprintf(stderr, "bad tplres\n"); return 1; }
+        fprintf(o, "# TEMPLATE %s\n", tplres);
+        for (int i = 0; i < nseg; i++) {
+            fprintf(o, "FORM %s", nm); if (i) fprintf(o, "_I%d", i); fprintf(o, "\nF %s\nGO\n%s", segP[i], segB[i]);
+            if (i + 1 < nseg) fprintf(o, "TO %s_I%d\n", nm, i + 1);
+            else { long ob = getenv("OFFB") ? atol(getenv("OFFB")) : 0; if (y < 2 * ob) { fprintf(stderr, "y %ld below 2*OFFB\n", y); return 1; }
+                fprintf(o, "TO G_%s%ld_0 m:=%ldn+%ld n:=%ld\n", ty, y % 2, a, b, (y - 2 * ob) / 2); }
+        }
+        fclose(o); fprintf(stderr, "forms %d\n", nseg); return 0;
+    }
     for (int i = 0; i < nseg; i++) fprintf(o, "RULE %s_S%d DIRECT\nP %s\nQ %s\n%sEND\n", nm, i, segP[i], segQ[i], segB[i]);
     if (ok == 3) fprintf(o, "# TEMPLATE %s\n", tplres);
     fprintf(o, "RULE %s DIRECT\nP %s\nQ %s\n", nm, ptxt0, ok == 1 ? ttxt0 : segQ[nseg - 1]);

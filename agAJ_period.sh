@@ -10,9 +10,9 @@ mkdir -p $OD
 line=$(grep -A1 "^# type $T" agZ_refs_9.txt | tail -1); body=$(echo "$line" | sed 's/^ *\[B0\] //')
 echo "B $ | 0 $(echo "$body" | sed -E "s/ $UW\^[0-9]+/ $UW^m+$((K + DM))/; s/ $VW\^[0-9]+/ $VW^n+$L/") \$" > $OD/P0_$T.txt
 echo "B $ | 0 $(echo "$body" | sed -E "s/ $UW\^[0-9]+/ $UW^m+$K/; s/ $VW\^[0-9]+/ $VW^n+$((L + DN))/") \$" > $OD/Q0_$T.txt
-SEG=${SEG:-40} nice -n 19 ./_build/agAJ_gen $SPEC $OD/P0_$T.txt $OD/pass1_$T.rule 100000 $OD/Q0_$T.txt 2> $OD/pass1_$T.log || exit 1
+SEG=${SEG:-200} nice -n 19 ./_build/agAJ_gen $SPEC $OD/P0_$T.txt $OD/pass1_$T.rule 100000 $OD/Q0_$T.txt 2> $OD/pass1_$T.log || exit 1
 grep "^Q" $OD/pass1_$T.rule | tail -2 | head -1 | sed 's/^Q //' > $OD/T_$T.txt
 ./_build/agAJ_gen --subst $OD/T_$T.txt "m:=m+$DM" x > $OD/P_$T.txt
 ./_build/agAJ_gen --subst $OD/T_$T.txt "n:=n+$DN" x > $OD/Q_$T.txt
-NAME=PER_$T SEG=${SEG:-40} nice -n 19 ./_build/agAJ_gen $SPEC $OD/P_$T.txt $OD/period_$T.rule 100000 $OD/Q_$T.txt 2> $OD/pass2_$T.log || exit 1
+NAME=PER_$T PREFIX=p$T SEG=${SEG:-200} nice -n 19 ./_build/agAJ_gen $SPEC $OD/P_$T.txt $OD/period_$T.rule 100000 $OD/Q_$T.txt 2> $OD/pass2_$T.log || exit 1
 ./_build/rule_check $OD/period_$T.rule
