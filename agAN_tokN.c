@@ -113,7 +113,7 @@ int main(int argc,char**argv){
   if(getenv("START")) dec(getenv("START"),&c); else { c.l[0]=0; c.nl=1; c.m=(MACH==6)?1:0; }
   add(&c);
   while(qh<qt){ curidx=qh; C x; dec(qq[qh++],&x); step(&x); if(getenv("STOPHALT") && halts) break; }
-  printf("MACH %d N %d VL %d MAXL %d MAXR %d: states %ld dropped %ld halts %ld %s\nmax-digit histogram:",MACH,N,VL,MAXL,MAXR,nst,dropped,halts, qh>=qt?"(queue exhausted)":"");
+  printf("MACH %d N %d VL %d MAXL %d MAXR %d: states %ld dropped %ld halts %ld %s\nmax-digit histogram:",MACH,N,VL,MAXL,MAXR,nst,dropped,halts, qt>=MAXS?"(STATE LIMIT HIT: incomplete)":"(complete within bounds)");
   for(int k=0;k<64;k++) if(dh[k]) printf(" %d:%ld",k,dh[k]); printf("\n");
   if(getenv("DUMP")){ FILE*f=fopen(getenv("DUMP"),"w"); for(long i=0;i<qt;i++) fprintf(f,"%s\n",qq[i]); fclose(f); }
   return 0; }
