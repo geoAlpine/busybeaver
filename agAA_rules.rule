@@ -1,0 +1,166 @@
+# agAA_rules.rule (agent AA, 2026-12-19): machine #1 of TARGETS_2026-12-19 (Monotone list).
+# Lines up to HE are agent Y's agY_rules.rule (the normal sweep, RULES OK 13), copied unchanged.
+# After them: the REORGANISATION after HOME(0,k,r) (agent AA; see AGAA_2026-12-19.md).
+SPEC 1RB0LC_1LA0RD_1LB1LF_0LA0RE_1RD0RA_1LD---
+# ---- walks
+# RA: A walks right over pairs 011011, writing 100100 (A0 1RB, B1 0RD, D1 0RE, E0 1RD, D1 0RE, E1 0RA)
+RULE RA INDUCTION n
+P A | 011011^n 0
+Q A 100100^n | 0
+BASE
+INDSTEP
+STEP 6
+APPLY RA
+END
+# LW: A walks left over 100 blocks, writing 111 0 (A1 0LC, C0 1LB, B0 1LA)
+RULE LW INDUCTION n
+P A 100^n | 1
+Q A | 1 110^n
+BASE
+INDSTEP
+STEP 3
+APPLY LW
+END
+# LW0, LW1: the same walk with fixed left context (so that the checker's canonical forms agree)
+RULE LW0 INDUCTION n
+P A 000 100^n | 1
+Q A 000 | 1 110^n
+BASE
+INDSTEP
+STEP 3
+APPLY LW0
+END
+RULE LW1 INDUCTION n
+P A 010 100^n | 1
+Q A 010 | 1 110^n
+BASE
+INDSTEP
+STEP 3
+APPLY LW1
+END
+# RWB: B walks right over pairs 110110, writing 001001 (B1 0RD, D1 0RE, E0 1RD, D1 0RE, E1 0RA, A0 1RB)
+RULE RWB INDUCTION n
+P B | 110110^n
+Q B 001001^n |
+BASE
+INDSTEP
+STEP 6
+APPLY RWB
+END
+# LB: B walks left over 001 blocks, writing 0101 (B0 1LA, A1 0LC, C0 1LB)
+RULE LB INDUCTION n
+P B 001^n | 0
+Q B | 0 101^n
+BASE
+INDSTEP
+STEP 3
+APPLY LB
+END
+# ---- the sweep
+# HS: start at HOME (D on the blank right of the tape): the last 0001 is consumed
+RULE HS DIRECT
+P D 0001 0 | $
+Q A | 0011 01 $
+STEP 7
+END
+# Z0: zero segments 0001 at the right end
+RULE Z0 INDUCTION n
+P A 0001^n | 0011
+Q A | 0011 0111^n
+BASE
+INDSTEP
+STEP 6
+APPLY Z0
+END
+# SW: one segment (001)^(n+1) (n+1 >= 1) left of the head, the converted previous segment (011)^(2m) right of it:
+#     the segment is converted to (011)^(n+1) 0011 and the previous separator 0011 becomes 0111 (00 -> 01)
+RULE SW DIRECT
+P A 0001 001^n 001 | 011011^m 00
+Q A | 011^n 011 0011 011011^m 01
+APPLY RA n:=m
+STEP 2
+APPLY LW n:=2m
+STEP 4
+APPLY LW0 n:=n
+STEP 3
+END
+# SZ: a zero segment 0001 in the middle (left of it the last 1 of a segment or of a separator)
+RULE SZ DIRECT
+P A 1 0001 | 011011^m 00
+Q A 1 | 0011 011011^m 01
+APPLY RA n:=m
+STEP 2
+APPLY LW n:=2m
+STEP 4
+END
+# LT: the first segment (001)^(2n+2) after the left counter's 01 (the 01 here is the last 01 of (001)^a 01, a >= 1):
+#     the counter loses one 001 block (its last cell pair 01 joins the converted part)
+RULE LT DIRECT
+P A 0101 001001^n 001001 | 011011^m 00
+Q A | 011011^n 011011 0111 011011^m 01
+APPLY RA n:=m
+STEP 2
+APPLY LW n:=2m
+STEP 4
+APPLY LW1 n:=2n+1
+STEP 5
+STEP 3
+APPLY RWB n:=n
+APPLY LB n:=2n
+STEP 7
+END
+# RP: the pass back to the right: a converted segment (011)^(2n) 0111 becomes (100)^(2n) 1000
+RULE RP INDUCTION n
+P A | 011011^n 0111
+Q A 100100^n 1000 |
+BASE
+STEP 4
+INDSTEP
+STEP 6
+APPLY RP
+END
+# HE: the right end: back to HOME
+RULE HE DIRECT
+P A | 01 $
+Q D 10 | $
+STEP 2
+END
+# ======================================================================================================
+# agent AA: the reorganisation.
+# RWBO: B walks right over an ODD number of 110 blocks, ending in state D
+RULE RWBO INDUCTION n
+P B | 110110^n 110
+Q D 001001^n 001 |
+BASE
+STEP 3
+INDSTEP
+STEP 6
+APPLY RWBO
+END
+# LWD: A walks left over the whole counter to the blank left end ((001)^n 00 = 00 (100)^n)
+RULE LWD INDUCTION n
+P A $ 001^n 00 | 1
+Q A $ | 1 110^n
+BASE
+INDSTEP
+STEP 3
+APPLY LWD
+END
+# ---- the BOUNCER.  beta(c) = $ 1 (001)^c D | 011 ... (c = 2n+1 odd; written $ (001)^(2n+2), the same tape since $ is blank).  One cycle: 3 bounces at the blank left end,
+# the counter grows by 4 and one 011 of the complemented segment to the right is used up.
+RULE BC DIRECT
+P D $ 001^2n 001 001 | 011
+Q D $ 001^2n 001 001 001 001 001 001 |
+STEP 1
+APPLY LWD n:=2n+1
+STEP 4
+APPLY RWB n:=n+1
+STEP 1
+APPLY LWD n:=2n+2
+STEP 4
+APPLY RWBO n:=n+1
+STEP 2
+APPLY LWD n:=2n+4
+STEP 4
+APPLY RWBO n:=n+2
+END
