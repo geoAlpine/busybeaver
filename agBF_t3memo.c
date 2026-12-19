@@ -195,8 +195,8 @@ int main(int c,char**v){
   while(nresets<N && !HALTED){
     nvis++;
     ll top=TOP(L,0);
-    if(top==0||top==1){ nresets++; printf("RESET %lld t=%.6Le m=%lld |L|=%lld nodes=%d L:",nresets,STEPS,nvis-1,L.n,nnodes); pL(); fflush(stdout); nvis=1; }
-    else if(vis){ printf("V t=%.6Le L:",STEPS); pL(); }
+    if(top==0||top==1){ nresets++; printf("RESET %lld t=%.0Lf m=%lld |L|=%lld nodes=%d L:",nresets,STEPS,nvis-1,L.n,nnodes); pL(); fflush(stdout); nvis=1; }
+    else if(vis){ printf("V t=%.0Lf L:",STEPS); pL(); }
     nextvisit();
   }
   if(HALTED) printf("HALT at macro %.6Le\n",STEPS);
