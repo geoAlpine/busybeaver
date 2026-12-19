@@ -329,7 +329,7 @@ static int pqset(const char *s, QSet S) {      /* "0,3,5" */
 }
 static int pform(char *s, Cf *c) {           /* "<state> <L tokens> | <R tokens>" */
     memset(c, 0, sizeof *c);
-    char *tok[1024]; int nt = 0; for (char *p = strtok(s, " \t\r\n"); p && nt < 1024; p = strtok(0, " \t\r\n")) tok[nt++] = p;
+    char *tok[1024]; int nt = 0; for (char *p = strtok(s, " \t\r\n"); p; p = strtok(0, " \t\r\n")) { if (nt >= 1024) FAILX("form: more than 1024 tokens (refused, not truncated)"); tok[nt++] = p; }
     if (nt < 2 || strlen(tok[0]) != 1 || tok[0][0] < 'A' || tok[0][0] > 'F') FAILX("form: bad state");
     c->st = tok[0][0] - 'A';
     int bar = -1; for (int i = 1; i < nt; i++) if (!strcmp(tok[i], "|")) { if (bar >= 0) FAILX("form: two bars"); bar = i; }
@@ -715,6 +715,16 @@ int main(int argc, char **argv) {
     while (fgets(buf, sizeof buf, F)) {
         if (!strchr(buf, '\n') && !feof(F)) { printf("FAIL line %d: line too long\n", nlines + 1); return 1; }   /* audit J */
         char *h = strchr(buf, '#'); if (h) *h = 0;
+        { /* audit 2026-12-19 (coordinator, after agent AJ): lines other than P/Q/F forms are copied into 4096-byte buffers
+             and split into at most 64 tokens; refuse longer ones instead of truncating them silently */
+            const char *s0 = buf + strspn(buf, " \t");
+            int isform = (s0[0] == 'P' || s0[0] == 'Q' || s0[0] == 'F') && (s0[1] == ' ' || s0[1] == '\t');
+            if (!isform) {
+                if (strlen(buf) >= 4000) { printf("FAIL line %d: line too long for a non-form line\n", nlines + 1); return 1; }
+                int nt = 0, in = 0; for (const char *q = buf; *q; q++) { int sp = (*q == ' ' || *q == '\t' || *q == '\r' || *q == '\n'); if (!sp && !in) nt++; in = !sp; }
+                if (nt > 64) { printf("FAIL line %d: more than 64 tokens on a non-form line\n", nlines + 1); return 1; }
+            }
+        }
         if (nlines == cap) { cap *= 2; lines = realloc(lines, sizeof(char *) * cap); }
         lines[nlines++] = strdup(buf);
     }

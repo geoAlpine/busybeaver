@@ -50,5 +50,7 @@ check a1_overflow.txt "FAIL line 4: form: bad token"
 check a2_spec_letters.txt "FAIL line 1: SPEC letters"
 check a3_two_spec.txt "FAIL line 7: SPEC (exactly one"
 check a4_long_line.txt "FAIL line 7: line too long"
+check a5_many_tokens.txt "FAIL line 25: form: more than 1024 tokens"
+check a6_many_proof_tokens.txt "FAIL line 26: more than 64 tokens"
 echo "rule self-test: ok $ok, mismatches $bad"
 [ $bad -eq 0 ]
