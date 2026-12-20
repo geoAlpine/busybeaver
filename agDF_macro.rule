@@ -1,0 +1,76 @@
+# agDF_macro.rule (agent DF, 2026-12-20): the A0-event macro system of F15 (rule_check unmodified).
+# An "A0 event" is a step of state A reading 0 at y; by Fact 1 (AGDB/AGDD) also c(y+1) = 0.  Write the configuration
+# as  L | R  where the marker | stands for the two cells y, y+1 (both 0).  Every A0 event is followed by exactly one of:
+#   MAC_I    L | 0 1^k 0 R'        ->  L 1 1 1 0^(k-1) | R'       (k >= 1)         [A0 B0 C0, D sweeps the run, D0]
+#   MAC_II1  L' 1 0 1^j | 1 R''    ->  L' | 1^(j+2) 0 R''         (j >= 0)         [A0 B0 C1, F walk, F0, D'1, D0]
+#   MAC_II0  L' 0 0 0 1^j | 1 R''  ->  L' 1 1 1 0^(j+1) | R''     (j >= 0)         [A0 B0 C1, F walk, F0, D'0, A0, B0, C0, sweep, D0]
+#   rare (a) L | 0 0 ...  (A0 B0 C0 D0 A1: chain)      rare (b) L' 1 0 0 1^j | 1 ...  (... F0 D'0 A1: chain)
+# The case split is complete: R starts with 0 1 (MAC_I), 0 0 (a) or 1; if 1, the last 1-run 1^j of L (j >= 0) is preceded by
+# a 0, and the cell before that 0 is 1 (MAC_II1) or 0; in the latter case the cell before is 0 (MAC_II0) or 1 (b).
+# In MAC_* the target is again an A0 event (state A reading the first marker cell).
+SPEC 1RB1LE_1RC1LD_1RD0LF_0LA0RD_---1LB_0LD1LF
+RULE FWALK INDUCTION n
+P F 1^n | 1
+Q F | 1^n 1
+BASE
+INDSTEP
+STEP 1
+APPLY FWALK
+END
+RULE DSWEEP INDUCTION n
+P D | 1^n
+Q D 0^n |
+BASE
+INDSTEP
+STEP 1
+APPLY DSWEEP
+END
+# MAC_I with k = n+1
+RULE MAC_I DIRECT
+P A | 0 0 0 1^n 1 0
+Q A 1 1 1 0^n | 0 0
+STEP 3
+APPLY DSWEEP n:=n+1
+STEP 1
+END
+RULE MAC_II1 DIRECT
+P A 1 0 1^n | 0 0 1
+Q A | 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 4
+END
+RULE MAC_II0 DIRECT
+P A 0 0 0 1^n | 0 0 1
+Q A 1 1 1 0^n 0 | 0 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 6
+APPLY DSWEEP n:=n+2
+STEP 1
+END
+# rare (a): A0 B0 C0 D0 A1 E1, then B reads 1 at the first marker cell; next B1 makes D' at the last cell of L
+RULE RARE_A DIRECT
+P A | 0 0 0 0
+Q B | 1 1 1 0
+STEP 6
+END
+# rare (b): A0 B0 C1, F walk, F0, D'0, then A reads 1 (A1)
+RULE RARE_B DIRECT
+P A 1 0 0 1^n | 0 0 1
+Q A | 1 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 3
+END
+# the leftward automaton (AGDB section 3): D' reads 0 then A reads 1: A1 E1 B1 over 1 1 1 -> D' four cells left
+RULE CHAIN DIRECT
+P D 1 1 1 | 0
+Q B | 1 1 1 0
+STEP 3
+END
+RULE CHAIN_HALT DIRECT
+P D 0 1 | 0
+Q E | 0 1 0
+STEP 2
+END
