@@ -1,0 +1,27 @@
+# agent DH 2026-12-20: rules of Skelet-1-like #13, checked by the unmodified rule_check
+SPEC 1RB0RE_0RC1RE_1RD1LE_0LE---_1RA1LF_1RF0LC
+# E/A sweep: [E0] 1 -> 1 0 [E], so E moves right over (01)^n leaving (10)^n
+RULE EA INDUCTION n
+P E | 01^n
+Q E 10^n |
+BASE
+INDSTEP
+STEP 2
+APPLY EA n:=n
+END
+# event K13 makes a 0 0 0 0 1 window right of the head: E0 A1 E1 F0 F1, then C on the cell after the E0
+RULE K13 DIRECT
+P E | 0110001
+Q C 1 | 100001
+STEP 5
+END
+# a sweep that ends at K13
+RULE EAK INDUCTION n
+P E | 01^n 0110001
+Q C 10^n 1 | 100001
+BASE
+APPLY K13
+INDSTEP
+STEP 2
+APPLY EAK n:=n
+END
