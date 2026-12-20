@@ -8,7 +8,8 @@
  *
  * ---------------------------------------------------------------------------------------------------------
  * Objects.
- *   Variables n, m, p range over the naturals 0, 1, 2, ...  An exponent is  c_n*n + c_m*m + c_p*p + k  with
+ *   Variables n, m, p, q, s range over the naturals 0, 1, 2, ...  (q and s added 2026-12-20, coordinator: NV 3 -> 5;
+ *   the code is generic in NV.)  An exponent is  c_n*n + c_m*m + c_p*p + c_q*q + c_s*s + k  with
  *   natural coefficients.  A configuration (a "form") is
  *       state,  L = x_1 ... x_r  (tape left of the head, far end first),  R = y_1 ... y_s (head cell first)
  *   where every x_i / y_j is a word over {0,1} raised to an exponent.  A side may be marked with $ (written
@@ -129,8 +130,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define NV 3
-static const char VN[NV] = {'n', 'm', 'p'};
+#define NV 5
+static const char VN[NV] = {'n', 'm', 'p', 'q', 's'};
 typedef struct { long c[NV], k; } Ex;
 typedef struct { char w[33]; int len; Ex e; int sid; } It;  /* word w raised to exponent e; sid > 0: a set block (W)^e, W = wsets[sid] */
 #define MAXW 8
