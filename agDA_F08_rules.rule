@@ -1,0 +1,44 @@
+# agent DA 2026-12-20: chain rules of F08 (gamma), checked by the unmodified rule_check
+SPEC 1RB0RF_1LC1LF_1RD1LC_---1RE_0RC1RF_1RA0LB
+# C walk: C moves left over 1s unchanged
+RULE CW INDUCTION n
+P C 1^n | 1
+Q C | 1^n 1
+BASE
+INDSTEP
+STEP 1
+APPLY CW
+END
+# B/F chain: B moves left over 1s, F cells become 0
+RULE BF INDUCTION n
+P B 11^n | 1
+Q B | 1 01^n
+BASE
+INDSTEP
+STEP 2
+APPLY BF
+END
+# E sweep: [E0] 1 x -> 1 1 [E x]
+RULE ES INDUCTION n
+P E | 01^n
+Q E 11^n |
+BASE
+INDSTEP
+STEP 4
+APPLY ES
+END
+# A/F sweep: A moves right over 10 pairs, writing 01
+RULE AF INDUCTION n
+P A | 10^n
+Q A 01^n |
+BASE
+INDSTEP
+STEP 2
+APPLY AF
+END
+# right-end record step (F at the blank right end, 22 steps): the last run grows by 4, the tape by 2
+RULE REC DIRECT
+P F 1^n 0 1 0 1 0 | $
+Q F 1^n 1111 0 1 0 | $
+STEP 22
+END
