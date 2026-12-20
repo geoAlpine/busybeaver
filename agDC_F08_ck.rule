@@ -1,0 +1,69 @@
+# agent DC 2026-12-20: F08 zigzag checkpoint rule CK (one level up from the chain rules). Checked by the unmodified rule_check.
+# CK: left counter L (LSB next to the pivot, digits 0101=0 / 1111=1) +1, right counter R (digits 1101=0 / 1111=1, starting 5 cells right of the pivot) -1.
+SPEC 1RB0RF_1LC1LF_1RD1LC_---1RE_0RC1RF_1RA0LB
+RULE CW INDUCTION n
+P C 1^n | 1
+Q C | 1^n 1
+BASE
+INDSTEP
+STEP 1
+APPLY CW
+END
+# B/F chain: B moves left over 1s, F cells become 0
+RULE BF INDUCTION n
+P B 11^n | 1
+Q B | 1 01^n
+BASE
+INDSTEP
+STEP 2
+APPLY BF
+END
+# E sweep: [E0] 1 x -> 1 1 [E x]
+RULE ES INDUCTION n
+P E | 01^n
+Q E 11^n |
+BASE
+INDSTEP
+STEP 4
+APPLY ES
+END
+# A/F sweep: A moves right over 10 pairs, writing 01
+RULE AF INDUCTION n
+P A | 10^n
+Q A 01^n |
+BASE
+INDSTEP
+STEP 2
+APPLY AF
+END
+# right-end record step (F at the blank right end, 22 steps): the last run grows by 4, the tape by 2
+RULE BFX INDUCTION n
+P B 0 1 11^n | 1
+Q B 0 1 | 1 01^n
+BASE
+INDSTEP
+STEP 2
+APPLY BFX
+END
+RULE RZ INDUCTION m
+P B 01 | 0 0 1 0111^m
+Q B 1111^m 01 | 0 0 1
+BASE
+INDSTEP
+STEP 10
+APPLY RZ
+END
+# the checkpoint step: C on the pivot 0, n trailing 1-digits of L, m trailing 0-digits of R
+RULE CK DIRECT
+P C 0101 1111^n | 0 1111 1101^m 1111
+Q C 1111 0101^n | 0 1111 1111^m 1101
+STEP 4
+APPLY BFX n:=2n+1
+STEP 8
+APPLY AF n:=2n+2
+STEP 2
+APPLY RZ
+STEP 9
+APPLY CW n:=4m+4
+STEP 1
+END
