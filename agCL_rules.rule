@@ -1,0 +1,116 @@
+# agCL_rules.rule (agent CL, 2026-12-20): macro rules of F09's epoch (cluster alpha), see AGCL_2026-12-20.md.
+# Notation of the document: a C-configuration is  L | C on 0, then [0] (1 b)* 1 1 ; W = the bits b ('.' = cell pair 10, '1' = 11).
+# Rules only (no CYCLE, no FORM): rule_check prints RULES OK ... 15.
+#   ER, AR, CD           : sweeps (E erases 1s, A walks over 1s, C/D walk left over 11-pairs writing 01)
+#   START1, START2       : canonical C(. 1^(2k) . 1^(2m) . . r)  ->  L = 11 0000^k,  W = .^(2m+3) 11 r
+#   T1, RESETA, RESET    : counter reset step (digit 0000 -> 0001, n lower digits -> 0000)
+#   CARRY, CARRYN, CARRYM: the head walks left over n digits 0001 (each pushes 11 into W)
+#   COUNT                : one increment:  L = X 0000 0001^n -> X 0001 0000^n,  W = ... 1^(2m) .. r -> .^(2m+3) 11 r
+#   INC                  : COUNT with n = m = 0 (kept as a separate 42-step check)
+#   END, OVERFLOW        : L = 11 0001^n, W = .. r  ->  canonical C(. 1^(2n+2) r)
+SPEC 1RB1RA_1LC1LE_1RA1LD_0LB0LC_1LF0RE_1LB---
+RULE ER INDUCTION n
+P E | 1^n
+Q E 0^n |
+BASE
+INDSTEP
+STEP 1
+APPLY ER
+END
+RULE AR INDUCTION n
+P A | 1^n
+Q A 1^n |
+BASE
+INDSTEP
+STEP 1
+APPLY AR
+END
+RULE CD INDUCTION n
+P C 11^n | 1
+Q C | 1 01^n
+BASE
+INDSTEP
+STEP 2
+APPLY CD
+END
+RULE RESETA DIRECT
+P C 000 | 0 0 1111^n+1 10 1111^m 10 10
+Q C 0001 0000^n | 0 10^2m+3 1111
+STEP 3
+APPLY ER n:=4n+6
+STEP 4
+APPLY AR n:=4m+4
+STEP 7
+APPLY CD n:=2m+2
+STEP 3
+END
+RULE CARRY DIRECT
+P C 0001 | 0 1010
+Q C | 0 10101111
+STEP 14
+END
+RULE INC DIRECT
+P C 0000 | 0 1010101010
+Q C 0001 | 0 1010101111
+STEP 42
+END
+RULE START1 DIRECT
+P C $ | 0 0 1 0 1
+Q C $ | 0 1 0 1 1 1 1 1
+STEP 11
+END
+RULE START2 DIRECT
+P C $ | 0 10 1111^n+1 10 1111^m 10 10
+Q C $ 11 0000^n | 0 10^2m+3 1111
+STEP 4
+APPLY ER n:=4n+6
+STEP 4
+APPLY AR n:=4m+4
+STEP 7
+APPLY CD n:=2m+2
+STEP 3
+END
+RULE T1 DIRECT
+P C 0 | 0 1010
+Q C | 0 0 1111
+STEP 11
+END
+RULE END DIRECT
+P C $ 11 | 0 1010
+Q C $ | 0 0 10 1111
+STEP 13
+END
+RULE CARRYN INDUCTION n
+P C 0001^n | 0 1010
+Q C | 0 1010 1111^n
+BASE
+INDSTEP
+APPLY CARRY
+APPLY CARRYN
+END
+RULE RESET DIRECT
+P C 0000 | 0 1010 1111^n 10 1111^m 10 10
+Q C 0001 0000^n | 0 10^2m+3 1111
+APPLY T1
+APPLY RESETA
+END
+RULE COUNT DIRECT
+P C 0000 0001^n | 0 1010 10 1111^m 10 10
+Q C 0001 0000^n | 0 10^2m+3 1111
+APPLY CARRYN
+APPLY RESET
+END
+RULE CARRYM INDUCTION n
+P C $ 11 0001^n | 0 1010
+Q C $ 11 | 0 1010 1111^n
+BASE
+INDSTEP
+APPLY CARRY
+APPLY CARRYM
+END
+RULE OVERFLOW DIRECT
+P C $ 11 0001^n | 0 1010
+Q C $ | 0 0 10 1111^n+1
+APPLY CARRYM
+APPLY END
+END
