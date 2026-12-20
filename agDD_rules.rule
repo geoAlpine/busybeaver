@@ -1,0 +1,36 @@
+# agDD_rules.rule (agent DD, 2026-12-20): F15 macro rules used in AGDD_2026-12-20.md (rule_check unmodified).
+# FWALK, DSWEEP: the unbounded walks (F1 moves left over 1s unchanged; D1 moves right turning 1s into 0s).
+# BETA: F stops (F0) right after a 1-run (any length n+1) with a 1 two cells right: the run grows by one cell and F walks back over it.
+# FATAL2: a "Z2 approach" with F walk of length exactly 2 and right context 0 0: in 20 steps the head is in D just right of
+#         a 0 that closes a 1-run of length 3n+1 (= 1 mod 3); the next step (D reads 1, moves right) makes that run a
+#         closed run left of the head, i.e. N1 fails at a non-exempt step.  Shows that the right context at such
+#         approaches carries information (AGDD section 5).
+SPEC 1RB1LE_1RC1LD_1RD0LF_0LA0RD_---1LB_0LD1LF
+RULE FWALK INDUCTION n
+P F 1^n | 1
+Q F | 1^n 1
+BASE
+INDSTEP
+STEP 1
+APPLY FWALK
+END
+RULE DSWEEP INDUCTION n
+P D | 1^n
+Q D 0^n |
+BASE
+INDSTEP
+STEP 1
+APPLY DSWEEP
+END
+RULE BETA DIRECT
+P F 0 1^n 1 | 0 1
+Q F | 0 1^n 1 1 0
+STEP 6
+APPLY FWALK n:=n+1
+STEP 1
+END
+RULE FATAL2 DIRECT
+P F 0 1^3n+1 1 0 0 | 0 1 1 0 0 0
+Q D 0 1^3n+1 0 | 1 1 1 0 1 1 1 0
+STEP 20
+END
