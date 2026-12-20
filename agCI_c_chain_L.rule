@@ -1,0 +1,65 @@
+# agCI (from agZ_hyb RULES=, 2026-12-20) chain rules, left-moving, written for the mirror image machine
+SPEC 1LB0RC_1LC1LE_1LD0LA_0RE0LF_1LA0RD_1RD---
+# chain 1: period 6 (word period 6), context 0, lookahead 1, 10 steps per iteration
+RULE Z1 INDUCTION n
+P E | 1 011111^n
+Q E 001010^n | 1
+BASE
+INDSTEP
+STEP 10
+APPLY Z1
+END
+# chain 2: period 2 (word period 1), context 0, lookahead 1, 4 steps per iteration
+RULE Z2 INDUCTION n
+P E | 1 11^n
+Q E 10^n | 1
+BASE
+INDSTEP
+STEP 4
+APPLY Z2
+END
+# chain 4: period 6 (word period 6), context 1, lookahead 1, 10 steps per iteration
+RULE Z4 INDUCTION n
+P D 0 | 1 111011^n
+Q D 101000^n 0 | 1
+BASE
+INDSTEP
+STEP 10
+APPLY Z4
+END
+# chain 6: period 6 (word period 6), context 0, lookahead 1, 10 steps per iteration
+RULE Z6 INDUCTION n
+P E | 1 110111^n
+Q E 100010^n | 1
+BASE
+INDSTEP
+STEP 10
+APPLY Z6
+END
+# chain 8: period 6 (word period 6), context 0, lookahead 1, 10 steps per iteration
+RULE Z8 INDUCTION n
+P D | 0 111110^n
+Q D 010100^n | 0
+BASE
+INDSTEP
+STEP 10
+APPLY Z8
+END
+# chain 12: period 6 (word period 6), context 1, lookahead 1, 10 steps per iteration
+RULE Z12 INDUCTION n
+P D 0 | 1 101111^n
+Q D 100010^n 0 | 1
+BASE
+INDSTEP
+STEP 10
+APPLY Z12
+END
+# chain 13: period 6 (word period 6), context 0, lookahead 1, 10 steps per iteration
+RULE Z13 INDUCTION n
+P E | 1 111101^n
+Q E 101000^n | 1
+BASE
+INDSTEP
+STEP 10
+APPLY Z13
+END
