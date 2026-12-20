@@ -1,0 +1,39 @@
+# agCM_sweeps.rule (agent CM, 2026-12-20): the four uniform sweeps of
+# 1RB1RF_1LC0RB_1RD0LC_1LE1RA_0RC1LB_---1RE over its periodic backgrounds.  Sweep lemmas only (no non-halting claim).
+#   CL: C moving left over (11100)^n shifts the background 2 cells left (equivalently 3 right)
+#   BR: B moving right over (11100)^n shifts it 2 cells right (00111 = 11100 shifted)
+#   DR: D moving right over (11100)^n converts it to (11101)^n (the "+" background 11110, other phase)
+#   AR: A moving right over (11101)^n converts it back to (10011)^n (the plain background, other phase)
+SPEC 1RB1RF_1LC0RB_1RD0LC_1LE1RA_0RC1LB_---1RE
+RULE CL INDUCTION n
+P C 11100^n 11 | 1
+Q C 11 | 1 11100^n
+BASE
+INDSTEP
+STEP 7
+APPLY CL
+END
+RULE BR INDUCTION n
+P B | 11100^n
+Q B 00111^n |
+BASE
+INDSTEP
+STEP 7
+APPLY BR
+END
+RULE DR INDUCTION n
+P D | 11100^n
+Q D 11101^n |
+BASE
+INDSTEP
+STEP 5
+APPLY DR
+END
+RULE AR INDUCTION n
+P A | 1 11101^n
+Q A 10011^n | 1
+BASE
+INDSTEP
+STEP 9
+APPLY AR
+END
