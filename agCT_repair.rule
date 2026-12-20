@@ -1,0 +1,17 @@
+# agCT_repair.rule (agent CT, 2026-12-20): the "repair episode" of F09 (cluster alpha), see AGCT_2026-12-20.md §3.
+# Every KK0 event on the real orbits (C reads 0 with left cells 1 0) is of the form of REPAIRD's P (observed, 10^10 steps x 4 starts).
+# REPAIRC: C on 0 with left 1 0 and right 1 0 1 0: in 12 steps the isolated 0 that C0 creates is filled again; no C-on-1 event
+#          with left 1 0 occurs (the only C-on-1 step, step 10, has left cells 0 1).
+# REPAIRD: the same, from the D0 step that ends an odd C/D walk on a 0-run of length exactly 4 (2 more steps).
+SPEC 1RB1RA_1LC1LE_1RA1LD_0LB0LC_1LF0RE_1LB---
+RULE REPAIRC DIRECT
+P C 1 0 | 0 1 0 1 0
+Q A 1 1 | 0 1 1 1 1
+STEP 12
+END
+RULE REPAIRD DIRECT
+P D 1 0 0 0 | 0 1 0
+Q A 1 1 | 0 1 1 1 1
+STEP 2
+APPLY REPAIRC
+END
