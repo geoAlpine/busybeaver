@@ -121,6 +121,9 @@
  *         one-way rule  w (W)^e, (W)^e w  inside  (W)^(e+1)  for w in W: every concatenation on the left is a
  *         concatenation of E words of W.  So every member of the reached family is a member of the target
  *         family, which is what (6) needs.  It is never used for equality.
+ *         (2026-12-20, coordinator, proposed by agent CO) The one block taken may also be (W1)^Er with W1 a
+ *         SUBSET of W (same orientation, word by word): every concatenation of Er words of W1 is a
+ *         concatenation of Er words of W, so the inclusion stays sound.  Still never used for equality.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -481,12 +484,25 @@ static int ctxok(const Side *X, int j, int kind, const QSet fset, const QSet gse
    most one block (W)^Er of r (the same W), more words of W; with E = Er + (number of words), or E = that number
    if r has no block there.  (w (W)^e and (W)^e w are inside (W)^(e+1) for w in W.)  Other items must be equal. */
 static int subm(const Side *r, int i, const Side *g, int j);
+/* is the word set of block a a subset of the word set of block b (same orientation)?  (2026-12-20, coordinator) */
+static int wsub(int a, int b) {
+    if (!a || !b) return 0;
+    if (a == b) return 1;
+    const WSet *A = &wsets[a], *B = &wsets[b];
+    if (A->rev != B->rev) return 0;
+    for (int x = 0; x < A->n; x++) {
+        int f = 0;
+        for (int y = 0; y < B->n && !f; y++) if (A->len[x] == B->len[y] && !memcmp(A->w[x], B->w[y], (size_t)A->len[x])) f = 1;
+        if (!f) return 0;
+    }
+    return 1;
+}
 static int subblk(const Side *r, int i, const Side *g, int j, long cnt, int had, Ex Er) {
     const It *G = &g->v[j]; const WSet *W = &wsets[G->sid];
     if (had) { Ex t = Er; t.k += cnt; if (exeq(t, G->e) && subm(r, i, g, j + 1)) return 1; }
     else if (!isvar(G->e) && G->e.k == cnt && subm(r, i, g, j + 1)) return 1;
     if (cnt > G->e.k) return 0;
-    if (!had && i < r->n && r->v[i].sid == G->sid && subblk(r, i + 1, g, j, cnt, 1, r->v[i].e)) return 1;
+    if (!had && i < r->n && wsub(r->v[i].sid, G->sid) && subblk(r, i + 1, g, j, cnt, 1, r->v[i].e)) return 1;
     for (int k = 0; k < W->n; k++) {
         int L = W->len[k], ok = i + L <= r->n;
         for (int q = 0; q < L && ok; q++) { const It *c = &r->v[i + q]; if (c->sid || isvar(c->e) || c->len != 1 || c->e.k != 1 || c->w[0] != W->w[k][q]) ok = 0; }
