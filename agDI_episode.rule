@@ -1,0 +1,46 @@
+# agDI_episode.rule (agent DI, 2026-12-20): the leftward "episode" automaton of F15 after an A0 event with R starting 1 or 0 0
+# (AGDI section 1).  D' = D entered by a left move (F0 or B1), reading 0 at the head here unless stated.  Together with
+# FWALK, DSWEEP, RARE_A, RARE_B, CHAIN, CHAIN_HALT of agDF_macro.rule these give every transition of the 5-state automaton.
+SPEC 1RB1LE_1RC1LD_1RD0LF_0LA0RD_---1LB_0LD1LF
+# F0 at the head, then D' reads 1: D1, D0, back to A reading 0 (an A0 event; II1-type stop)
+RULE F_D1_STOP DIRECT
+P F 1 | 0
+Q A | 0 0
+STEP 3
+END
+# F0, D' reads 0, A reads 0: A0 event (II0-type stop)
+RULE F_D0_A0 DIRECT
+P F 0 0 | 0
+Q A | 0 0 0
+STEP 2
+END
+# F0, D' reads 0, A reads 1: A1 (A' faces a run; the RB situation)
+RULE F_D0_A1 DIRECT
+P F 1 0 | 0
+Q A | 1 0 0
+STEP 2
+END
+# D' reads 0 and A' faces a run of exactly 2 (then 0): A1 E1 B0 C1, F reads the B0 cell (1) -> F walk ("chain-B0")
+RULE FACE2 DIRECT
+P D 0 1 1 | 0
+Q F | 1 0 1 0
+STEP 5
+END
+# D' reads 0 and A' faces a run of length >= 4: A1 E1 B1, D' reads 1, sweep 3 cells, D0, A0 event 3 cells right of D'
+RULE FACE4 DIRECT
+P D 1 1 1 1 | 0
+Q A 0 0 0 | 0 0
+STEP 9
+END
+# D' reads 0 and A' faces a run of exactly 3 followed (leftwards) by 0: A1 E1 B1, then D' reads that 0
+RULE FACE3 DIRECT
+P D 0 1 1 1 | 0
+Q D | 0 1 1 1 0
+STEP 4
+END
+# D' entered from B1 (cells right of it 1 1 1 0) reads 1: D sweeps 4 cells, D0, A0 event 3 cells right
+RULE B_D1_STOP DIRECT
+P D | 1 1 1 1 0
+Q A 0 0 0 | 0 0
+STEP 5
+END
