@@ -1,0 +1,124 @@
+# agDY_ep.rule (agent DY, 2026-12-31): F15 RB episodes with s extra face-3 blocks (the n = 0 (mod 3) call's RB), rule_check unmodified.
+# FWALK, DSWEEP, MAC_I, MAC_II1, CHAIN, CHAINS, RARE_B, CHAINSF, D1EP, D1RET, D1 copied verbatim from agDW_ep.rule.
+SPEC 1RB1LE_1RC1LD_1RD0LF_0LA0RD_---1LB_0LD1LF
+RULE FWALK INDUCTION n
+P F 1^n | 1
+Q F | 1^n 1
+BASE
+INDSTEP
+STEP 1
+APPLY FWALK
+END
+RULE DSWEEP INDUCTION n
+P D | 1^n
+Q D 0^n |
+BASE
+INDSTEP
+STEP 1
+APPLY DSWEEP
+END
+RULE MAC_I DIRECT
+P A | 0 0 0 1^n 1 0
+Q A 1 1 1 0^n | 0 0
+STEP 3
+APPLY DSWEEP n:=n+1
+STEP 1
+END
+RULE MAC_II1 DIRECT
+P A 1 0 1^n | 0 0 1
+Q A | 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 4
+END
+RULE CHAIN DIRECT
+P D 1 1 1 | 0
+Q B | 1 1 1 0
+STEP 3
+END
+RULE CHAINS INDUCTION s
+P B 0 1110^s | 1
+Q B 0 | 1110^s 1
+BASE
+INDSTEP
+STEP 1
+APPLY CHAIN
+APPLY CHAINS s:=s
+END
+RULE RARE_B DIRECT
+P A 1 0 0 1^n | 0 0 1
+Q A | 1 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 3
+END
+# CHAINSF: CHAINS with the face run 1111 in the window (same proof as CHAINS).
+RULE CHAINSF INDUCTION s
+P B 1 1 1 1 0 1110^s | 1
+Q B 1 1 1 1 0 | 1110^s 1
+BASE
+INDSTEP
+STEP 1
+APPLY CHAIN
+APPLY CHAINSF s:=s
+END
+# D1EP: RA whose L ends in a face run 1^(n+4), a single 0 and s blocks 1110 (faces 3^s, then n+4 >= 4: D' reads 1, STOP).
+#   1^(n+4) 0 (1110)^s | 0 0 W   ->   1^n 0 0 0 | (1110)^(s+1) W
+RULE D1EP DIRECT
+P A 1 1 1 1 1^n 0 1110^s | 0 0 0 0
+Q A 1^n 0 0 0 | 0 0 1110^s 1 1 1 0
+STEP 6
+APPLY CHAINSF s:=s
+STEP 10
+END
+# D1RET: the next three A0 events (II0H with j = 0, I(2) merging into 1^n, II1 with j = 0).
+#   1^n 0 0 0 | (1110)^(s+1) W   ->   1^(n+2) | 1 1 0 1 0 (1110)^s W
+RULE D1RET DIRECT
+P A 1^n 0 0 0 | 0 0 1110^s 1 1 1 0
+Q A 1^n 1 1 | 0 0 1 1 0 1 0 1110^s
+STEP 21
+END
+# D1: the whole D'1 episode up to the owner's return:  1^c 0 (1110)^s | 0 0 W  ->  1^(c-2) | 1 1010 (1110)^s W  (c = n+4)
+RULE D1 DIRECT
+P A 1 1 1 1 1^n 0 1110^s | 0 0 0 0
+Q A 1^n 1 1 | 0 0 1 1 0 1 0 1110^s
+APPLY D1EP n:=n s:=s
+APPLY D1RET n:=n s:=s
+END
+# RB4: RB event whose face run has length n+4 >= 4:  1^(n+4) 0 0 1^m | 1 R'  ->  1^n 0 0 0 | 0 1^(m+2) 0 R'
+# RB3SS: RB whose faces are 3^(s+1) (blocks 1110 with single 0s) and then at least two 0s (safe stop, the 0s become the marker):
+#   0 0 (1110)^s 111 0 0 1^m | 1 R'  ->  | (1110)^s 111 0 0 1^(m+2) 0 R'
+RULE RB3SS DIRECT
+P A 0 0 1110^s 1 1 1 0 0 1^m | 0 0 1
+Q A | 0 0 1110^s 1 1 1 0 0 1^m 1 1 0
+APPLY RARE_B n:=m
+STEP 2
+APPLY CHAINS s:=s
+STEP 2
+END
+# RB3C4S: RB whose faces are 3^(s+1) and then n+4 >= 4 (D' reads 1):
+#   1^(n+4) 0 (1110)^s 111 0 0 1^m | 1 R'  ->  1^n 0 0 0 | (1110)^s 111 0 0 1^(m+2) 0 R'
+RULE RB3C4S DIRECT
+P A 1 1 1 1 1^n 0 1110^s 1 1 1 0 0 1^m | 0 0 1
+Q A 1^n 0 0 0 | 0 0 1110^s 1 1 1 0 0 1^m 1 1 0
+APPLY RARE_B n:=m
+STEP 2
+APPLY CHAINSF s:=s
+STEP 10
+END
+# RB3C4R: RB3C4S followed by the owner's return (D1RET: II0H j = 0, I(2) merging into 1^n, II1 j = 0):
+#   1^(n+4) 0 (1110)^s 111 0 0 1^m | 1 R'  ->  1^(n+2) | 1 1 0 1 0 1 0 (1110)^s 0 1^(m+2) 0 R'
+RULE RB3C4R DIRECT
+P A 1 1 1 1 1^n 0 1110^s 1 1 1 0 0 1^m | 0 0 1
+Q A 1^n 1 1 | 0 0 1 1 0 1 0 1110^s 0 1^m 1 1 0
+APPLY RB3C4S n:=n s:=s m:=m
+APPLY D1RET n:=n s:=s
+END
+# ROOTRS: RB3SS on the blank left end (root), then II0H with j = 0 on the blank: the root restarts at n = 2:
+#   (blank) (1110)^s 111 0 0 1^m | 1 R'  ->  (blank) | 0 1 1 0 1 1 0 (1110)^s 0 1^(m+2) 0 R'
+RULE ROOTRS DIRECT
+P A 0 0 0 0 0 1110^s 1 1 1 0 0 1^m | 0 0 1
+Q A | 0 0 0 1 1 0 1 1 0 1110^s 0 1^m 1 1 0
+APPLY RB3SS s:=s m:=m
+STEP 7
+END
