@@ -1,0 +1,66 @@
+# agDQ_calc.rule (agent DQ, 2026-12-31): base-generalized leaf cases of the AGDQ word calculus (rule_check unmodified).
+# The frame 0 0 0 carries a base run 1^n (n = 3t in AGDQ, any n here); FWALK, DSWEEP, MAC_I, MAC_II1, II0H copied from agDJ_frame.rule.
+SPEC 1RB1LE_1RC1LD_1RD0LF_0LA0RD_---1LB_0LD1LF
+RULE FWALK INDUCTION n
+P F 1^n | 1
+Q F | 1^n 1
+BASE
+INDSTEP
+STEP 1
+APPLY FWALK
+END
+RULE DSWEEP INDUCTION n
+P D | 1^n
+Q D 0^n |
+BASE
+INDSTEP
+STEP 1
+APPLY DSWEEP
+END
+RULE MAC_I DIRECT
+P A | 0 0 0 1^n 1 0
+Q A 1 1 1 0^n | 0 0
+STEP 3
+APPLY DSWEEP n:=n+1
+STEP 1
+END
+RULE MAC_II1 DIRECT
+P A 1 0 1^n | 0 0 1
+Q A | 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 4
+END
+# II0 stopped at its intermediate A0 event (the frame event  L' | 0 1^(j+2) 0 R''):
+RULE II0H DIRECT
+P A 0 0 0 1^n | 0 0 1
+Q A | 0 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 3
+END
+# Phi_t(2, 1 W) = (n+4, 1 0 W)  [DQ-B, first case, with base 1^n]
+RULE BLEAF1 DIRECT
+P A 0 0 0 1^n | 0 0 0 1 1 0 1
+Q A | 0 0 0 1^n 1 1 1 1 0 1 0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY II0H n:=n+2
+END
+# Phi_t(1, 1 W) = (n+5, W)  [DQ-D, first case]
+RULE BRAW1 DIRECT
+P A 0 0 0 1^n | 0 0 0 1 0 1
+Q A | 0 0 0 1^n 1 1 1 1 1 0
+APPLY MAC_I n:=0
+APPLY II0H n:=n+3
+END
+# Phi_t(4, 1 1 W) = (n+7, 1 0 W)  [DQ-C, m = 1, X_0 = 1 W]
+RULE BPHI4 DIRECT
+P A 0 0 0 1^n | 0 0 0 1 1 1 1 0 1 1
+Q A | 0 0 0 1^n 1 1 1 1 1 1 1 0 1 0
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY II0H n:=n+5
+END
