@@ -1,0 +1,94 @@
+# agDJ_frame.rule (agent DJ, 2026-12-31): building blocks of the F15 frame law (AGDJ section 2), rule_check unmodified.
+# Configuration at an A0 event: state A on the first of the two marker cells, so every R below starts "0 0" (the marker).
+# FWALK, DSWEEP, MAC_I, MAC_II1, MAC_II0 are copied verbatim from agDF_macro.rule (rule_check checks rules in file order).
+SPEC 1RB1LE_1RC1LD_1RD0LF_0LA0RD_---1LB_0LD1LF
+RULE FWALK INDUCTION n
+P F 1^n | 1
+Q F | 1^n 1
+BASE
+INDSTEP
+STEP 1
+APPLY FWALK
+END
+RULE DSWEEP INDUCTION n
+P D | 1^n
+Q D 0^n |
+BASE
+INDSTEP
+STEP 1
+APPLY DSWEEP
+END
+RULE MAC_I DIRECT
+P A | 0 0 0 1^n 1 0
+Q A 1 1 1 0^n | 0 0
+STEP 3
+APPLY DSWEEP n:=n+1
+STEP 1
+END
+RULE MAC_II1 DIRECT
+P A 1 0 1^n | 0 0 1
+Q A | 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 4
+END
+# II0 stopped at its intermediate A0 event (the frame event  L' | 0 1^(j+2) 0 R''):
+RULE II0H DIRECT
+P A 0 0 0 1^n | 0 0 1
+Q A | 0 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 3
+END
+# LEAF1: frame event (z>=3, n=2) with Y = 1 W  ->  frame event (z-3, 4) with Y' = 1 0 W.   [I(2), II1, II0]
+RULE LEAF1 DIRECT
+P A 0 0 0 | 0 0 0 1 1 0 1
+Q A | 0 0 0 1 1 1 1 0 1 0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY II0H n:=2
+END
+# LEAF0: frame event (z>=3, n=2) with Y = 0 1 0 1 W  ->  frame event (z-3, 4) with Y' = 1111 0 W.   [I(2), I(1), II1, II0]
+RULE LEAF0 DIRECT
+P A 0 0 0 | 0 0 0 1 1 0 0 1 0 1
+Q A | 0 0 0 1 1 1 1 0 1 1 1 1 0
+APPLY MAC_I n:=1
+APPLY MAC_I n:=0
+APPLY MAC_II1 n:=3
+APPLY II0H n:=2
+END
+# PHI4: frame event (z>=3, n=4) with Y = 1 1 W  ->  frame event (z-3, 7) with Y' = 1 0 W.   [I(4), II0, I(2), II1, II0]
+RULE PHI4 DIRECT
+P A 0 0 0 | 0 0 0 1 1 1 1 0 1 1
+Q A | 0 0 0 1 1 1 1 1 1 1 0 1 0
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY II0H n:=5
+END
+# CLOSE: the return of a frame whose top part is  1^(n+1) 0  (one II1, then II0 into the frame zeros), for every n.
+RULE CLOSE DIRECT
+P A 0 0 0 1^n 1 0 | 0 0 1
+Q A | 0 0 0 1^n 1 1 0 1 0
+APPLY MAC_II1 n:=0
+APPLY II0H n:=n
+END
+# TR: an II1 chain over s blocks  0 111  (each II1 eats one cell of the block below and prepends 1^(j+2) 0 to R).
+RULE TR INDUCTION s
+P A 1 0111^s 0 1 1 | 0 0 1
+Q A 1 0 1 1 | 0 0 1 1110^s
+BASE
+INDSTEP
+APPLY MAC_II1 n:=2
+APPLY TR s:=s
+END
+# TRANSFER: the whole return of a top part  1^(n+1) (0 111)^s 0 11  sitting on frame zeros (>= 3):
+# it is moved into R as  0 1^(n+2) 0 (111 0)^(s+1)  and the frame loses 3 zeros.  Holds for every n, s.
+RULE TRANSFER DIRECT
+P A 0 0 0 1^n 1 0111^s 0 1 1 | 0 0 1
+Q A | 0 0 0 1^n 1 1 0 1110^s 1110
+APPLY TR s:=s
+APPLY MAC_II1 n:=2
+APPLY II0H n:=n
+END
