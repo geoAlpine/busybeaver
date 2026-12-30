@@ -1,0 +1,68 @@
+# agDU_end.rule (agent DU, 2026-12-31): the two right-end RA episodes of F15 after t = 3 650 782, as rules (rule_check unmodified).
+# FWALK, DSWEEP, MAC_I, MAC_II1 and CHAIN copied verbatim from agDF_macro.rule.
+SPEC 1RB1LE_1RC1LD_1RD0LF_0LA0RD_---1LB_0LD1LF
+RULE FWALK INDUCTION n
+P F 1^n | 1
+Q F | 1^n 1
+BASE
+INDSTEP
+STEP 1
+APPLY FWALK
+END
+RULE DSWEEP INDUCTION n
+P D | 1^n
+Q D 0^n |
+BASE
+INDSTEP
+STEP 1
+APPLY DSWEEP
+END
+RULE MAC_I DIRECT
+P A | 0 0 0 1^n 1 0
+Q A 1 1 1 0^n | 0 0
+STEP 3
+APPLY DSWEEP n:=n+1
+STEP 1
+END
+RULE MAC_II1 DIRECT
+P A 1 0 1^n | 0 0 1
+Q A | 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 4
+END
+RULE CHAIN DIRECT
+P D 1 1 1 | 0
+Q B | 1 1 1 0
+STEP 3
+END
+# EXT: raw read of p = 1 on the blank right end (AGDQ: Psi(0 1 0 0^inf) = BAD).  The machine does I(1), two RA events
+# (the double extension), then two II1 events.  Result: the raw read returns as if  Psi(0 1 0 0^inf) = 1 1 0 1 0 1 1 0^inf.
+# L window: only "1 0" (= G' 0 with G' ending in 1, the z = 1 base of every raw read).
+RULE EXT DIRECT
+P A 1 0 | 0 0 0 1 $
+Q A | 0 0 1 1 1 0 1 0 1 1 $
+APPLY MAC_I n:=0
+STEP 20
+APPLY MAC_II1 n:=0
+APPLY MAC_II1 n:=1
+END
+# CHAINS (with the 0 below the blocks in the window, so that the canonical forms agree): B reading 1 at the right end of r blocks 1110 walks to the first cell of the first block (AGDB leftward automaton).
+RULE CHAINS INDUCTION s
+P B 0 1110^s | 1
+Q B 0 | 1110^s 1
+BASE
+INDSTEP
+STEP 1
+APPLY CHAIN
+APPLY CHAINS s:=s
+END
+# CUT: an RA event (R = 0 0 W) whose L ends in a 0-run of length >= 2 followed by r blocks 1110:
+#   S 0 0 (1110)^r | 0 0 W   ->   S | (1110)^(r+1) W        (the next A0 event; the marker is the old "0 0" of L)
+RULE CUT DIRECT
+P A 0 0 1110^s | 0 0 0 0
+Q A | 0 0 1110^s 1 1 1 0
+STEP 6
+APPLY CHAINS s:=s
+STEP 2
+END
