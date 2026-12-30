@@ -1,0 +1,134 @@
+# agEA_end.rule (agent EA, 2026-12-31): F15 right-end CUT episodes on frames 0^3, 0^6, 0^9, 0^12, each run to the
+# frame owner's (early) return.  rule_check unmodified.  FWALK ... D1 are copied verbatim from agDY_ep.rule, CUT is
+# copied verbatim from agDU_end.rule.
+# Every right side is a WINDOW: the cells after the RA's "0 0" (the end segment W) are unknown context and are never
+# read, so each rule holds for every end segment W, blank or not.  The left side is a window too: only the last
+# cell of the owner's base 1^c (c >= 1) is read; the base and everything below it are untouched context.
+SPEC 1RB1LE_1RC1LD_1RD0LF_0LA0RD_---1LB_0LD1LF
+RULE FWALK INDUCTION n
+P F 1^n | 1
+Q F | 1^n 1
+BASE
+INDSTEP
+STEP 1
+APPLY FWALK
+END
+RULE DSWEEP INDUCTION n
+P D | 1^n
+Q D 0^n |
+BASE
+INDSTEP
+STEP 1
+APPLY DSWEEP
+END
+RULE MAC_I DIRECT
+P A | 0 0 0 1^n 1 0
+Q A 1 1 1 0^n | 0 0
+STEP 3
+APPLY DSWEEP n:=n+1
+STEP 1
+END
+RULE MAC_II1 DIRECT
+P A 1 0 1^n | 0 0 1
+Q A | 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 4
+END
+RULE CHAIN DIRECT
+P D 1 1 1 | 0
+Q B | 1 1 1 0
+STEP 3
+END
+RULE CHAINS INDUCTION s
+P B 0 1110^s | 1
+Q B 0 | 1110^s 1
+BASE
+INDSTEP
+STEP 1
+APPLY CHAIN
+APPLY CHAINS s:=s
+END
+RULE RARE_B DIRECT
+P A 1 0 0 1^n | 0 0 1
+Q A | 1 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 3
+END
+# CHAINSF: CHAINS with the face run 1111 in the window (same proof as CHAINS).
+RULE CHAINSF INDUCTION s
+P B 1 1 1 1 0 1110^s | 1
+Q B 1 1 1 1 0 | 1110^s 1
+BASE
+INDSTEP
+STEP 1
+APPLY CHAIN
+APPLY CHAINSF s:=s
+END
+# D1EP: RA whose L ends in a face run 1^(n+4), a single 0 and s blocks 1110 (faces 3^s, then n+4 >= 4: D' reads 1, STOP).
+#   1^(n+4) 0 (1110)^s | 0 0 W   ->   1^n 0 0 0 | (1110)^(s+1) W
+RULE D1EP DIRECT
+P A 1 1 1 1 1^n 0 1110^s | 0 0 0 0
+Q A 1^n 0 0 0 | 0 0 1110^s 1 1 1 0
+STEP 6
+APPLY CHAINSF s:=s
+STEP 10
+END
+# D1RET: the next three A0 events (II0H with j = 0, I(2) merging into 1^n, II1 with j = 0).
+#   1^n 0 0 0 | (1110)^(s+1) W   ->   1^(n+2) | 1 1 0 1 0 (1110)^s W
+RULE D1RET DIRECT
+P A 1^n 0 0 0 | 0 0 1110^s 1 1 1 0
+Q A 1^n 1 1 | 0 0 1 1 0 1 0 1110^s
+STEP 21
+END
+# D1: the whole D'1 episode up to the owner's return:  1^c 0 (1110)^s | 0 0 W  ->  1^(c-2) | 1 1010 (1110)^s W  (c = n+4)
+RULE D1 DIRECT
+P A 1 1 1 1 1^n 0 1110^s | 0 0 0 0
+Q A 1^n 1 1 | 0 0 1 1 0 1 0 1110^s
+APPLY D1EP n:=n s:=s
+APPLY D1RET n:=n s:=s
+END
+# CUT (verbatim from agDU_end.rule):  S 0 0 (1110)^s | 0 0 W  ->  S | (1110)^(s+1) W
+RULE CUT DIRECT
+P A 0 0 1110^s | 0 0 0 0
+Q A | 0 0 1110^s 1 1 1 0
+STEP 6
+APPLY CHAINS s:=s
+STEP 2
+END
+# CUTF3 (= AGDU Lemma DU-5 as a rule): CUT on a frame 0^3 above the owner's base 1^c, then II1 (j = 0) eats the
+# base's last cell: the owner's return with j = c-1, value c+1, word 1 0 110 (1110)^s W (D3.3, D3.2^s, W).
+#   1^c 0^3 (1110)^s | 0 0 W   ->   1^(c-1) | 1 1 0 1 1 0 (1110)^s W
+RULE CUTF3 DIRECT
+P A 1 0 0 0 1110^s | 0 0 0 0
+Q A | 0 0 1 1 0 1 1 0 1110^s
+APPLY CUT s:=s
+STEP 8
+END
+# CUTF6 (Lemma EA-1, K = 1): CUT on 0^6 leaves the residue-1 frame 0^4; II0H, T_2 = Psi on the frame 0^1, II1 at z = 1:
+# the owner returns c+1 with word 1^3 0 A((1110)^(s+1)) = 1110 1010 (1110)^s W  (D3.0, D3.1, D3.0^s).
+#   1^c 0^6 (1110)^s | 0 0 W   ->   1^(c-1) | 1 1111 0 1010 (1110)^s W
+RULE CUTF6 DIRECT
+P A 1 0 0 0 0 0 0 1110^s | 0 0 0 0
+Q A | 0 0 1 1 1 1 0 1 0 1 0 1110^s
+APPLY CUT s:=s
+STEP 31
+END
+# CUTF9 (Lemma EA-1, K = 2), r = s+1 >= 1 blocks: the owner returns c+1 with word 1^6 0 T_7((1110)^(s+2)),
+# T_7 = A^2: D3.0 -> D3.2 (borrowing the next block's first cell).
+#   1^c 0^9 (1110)^(s+1) | 0 0 W   ->   1^(c-1) | 1^7 0 11110 110 (1110)^s W
+RULE CUTF9 DIRECT
+P A 1 0 0 0 0 0 0 0 0 0 1110^s 1 1 1 0 | 0 0 0 0
+Q A | 0 0 1 1 1 1 1 1 1 0 1 1 1 1 0 1 1 0 1110^s
+APPLY CUT s:=s+1
+STEP 80
+END
+# CUTF12 (Lemma EA-1, K = 3), r = s+1 >= 1 blocks: word 1^9 0 T_10((1110)^(s+2)), T_10 = A^4: D3.0 D3.0 -> D3.0 D3.1.
+#   1^c 0^12 (1110)^(s+1) | 0 0 W   ->   1^(c-1) | 1^10 0 1110 1010 (1110)^s W
+RULE CUTF12 DIRECT
+P A 1 0 0 0 0 0 0 0 0 0 0 0 0 1110^s 1 1 1 0 | 0 0 0 0
+Q A | 0 0 1 1 1 1 1 1 1 1 1 1 0 1 1 1 0 1 0 1 0 1110^s
+APPLY CUT s:=s+1
+STEP 181
+END

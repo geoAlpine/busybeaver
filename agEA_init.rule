@@ -1,0 +1,14 @@
+# agEA_init.rule (agent EA, 2026-12-31): INIT certificates. The root configurations of F15 (from A, t = 3 855 780) and
+# F14 (= F15 from B, t = 27 121 139) are reached from the blank tape by direct simulation inside rule_check
+# (STEP on concrete cells; a halting transition on the way would make the rule FAIL).
+SPEC 1RB1LE_1RC1LD_1RD0LF_0LA0RD_---1LB_0LD1LF
+RULE INIT15 DIRECT
+P A $ | $
+Q A $ | 0^3 1^4 0^1 1^15 0^1 1^18 0^1 1^1 0^1 1^22 0^1 1^1 0^1 1^1 0^1 1^4 0^1 1^2 0^1 1^1 0^1 1^2 0^1 1^2 0^1 1^3 0^1 1^1 0^1 1^1 0^1 1^3 0^1 1^3 0^1 1^3 $
+STEP 3855780
+END
+RULE INIT14 DIRECT
+P B $ | $
+Q A $ | 0^3 1^40 0^1 1^3 0^1 1^1 0^1 1^13 0^1 1^1 0^1 1^1 0^1 1^1 0^1 1^2 0^1 1^3 0^1 1^2 0^1 1^3 0^1 1^3 0^1 1^3 0^2 1^2 0^2 1^1 0^1 1^3 0^1 1^3 0^1 1^3 0^1 1^3 $
+STEP 27121139
+END
