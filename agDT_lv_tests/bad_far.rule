@@ -1,0 +1,11 @@
+# must FAIL in both: 1 (01)^n = (10)^n 1 ends (head side) in 1, so (10)^n is not a suffix for n >= 1.
+SPEC 1RB0LD_1LC1RE_1LF0RA_1LA1LD_1RC0RE_---1LC
+RULE ID DIRECT
+P A 10^n | 1
+Q A 10^n | 1
+END
+RULE T DIRECT
+P A 1 01^n | 1
+Q A 1 01^n | 1
+APPLY ID
+END

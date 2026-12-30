@@ -1,0 +1,46 @@
+# agDT_lv.rule (agent DT, 2026-12-31): F06, one level-recursive counter rule (LOOP) for all n.
+SPEC 1RB0LD_1LC1RE_1LF0RA_1LA1LD_1RC0RE_---1LC
+# RDP n: Lemma RD (AGDP) pass + sweep, stopped one step before the last A1 (head on j).
+RULE RDP INDUCTION n
+P E | 0 1010^n 1110
+Q A | 1 1110^n 1010
+BASE
+STEP 4
+INDSTEP
+STEP 4
+APPLY RDP
+STEP 4
+END
+# CID n: Lemma CI sweep over 2n+2 ones, turn at the 00 digit, erase; stopped on the last cell of the region.
+RULE CID INDUCTION n
+P D 0 0 11^n 1 | 1
+Q E 1 1 00^n 0 | 1
+BASE
+STEP 5
+INDSTEP
+STEP 2
+APPLY CID
+STEP 2
+END
+# CIA n: from RDP's end (A on j reading 1), C digit n is 00 and the n low digits are 11: C+1, E back on j reading 0.
+RULE CIA INDUCTION n
+P A 0 0 11^n | 1
+Q E 1 1 00^n | 0
+BASE
+STEP 4
+INDSTEP
+STEP 1
+APPLY CID
+STEP 1
+END
+# LOOP n: C low n digits 00 and R low n digits 1 (=111) -> 2^n - 1 loops (R-1, C+1) -> C low 11, R low 0 (=101).
+RULE LOOP INDUCTION n
+P E 00^n | 0 1110^n
+Q E 11^n | 0 1010^n
+BASE
+INDSTEP
+APPLY LOOP
+APPLY RDP
+APPLY CIA
+APPLY LOOP
+END

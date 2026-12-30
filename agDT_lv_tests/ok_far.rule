@@ -1,0 +1,11 @@
+# lv only: the instance (10)^n is the head end of 0 (10)^n, whose canonical form is (01)^n 0.  rule_check: FAIL; lv: OK.
+SPEC 1RB0LD_1LC1RE_1LF0RA_1LA1LD_1RC0RE_---1LC
+RULE ID DIRECT
+P A 10^n | 1
+Q A 10^n | 1
+END
+RULE T DIRECT
+P A 0 10^n | 1
+Q A 0 10^n | 1
+APPLY ID
+END

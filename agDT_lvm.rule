@@ -1,0 +1,55 @@
+# agDT_lvm.rule (agent DT, 2026-12-31): F06, a level-recursive counter rule LOOPM for all n (and m), checked by the
+# UNMODIFIED rule_check (RULES OK ... 4).  LOOPM: C = 2-cell digits 00/11 left of b (LSB next to b), R = digits 1x10
+# right of b (x=1: digit 1, x=0: digit 0, LSB next to b), E on b reading 0.  From C low n digits 0 and R low n digits 1,
+# the machine makes 2^n - 1 loops (RD: R-1, then CI: C+1, AGDP Lemmas RD/CI) and stops with C low digits 1, R low 0.
+# The INDSTEP applies LOOPM twice (exponential time, linear lengths).  Two tricks are needed for the unmodified matcher:
+#  (1) the m far digits (C: 00, R: 111 0) are part of the same block, and the first IH use is m:=m+1 (rule_check
+#      cannot split w^(e+k) as w^k w^e with the variable block at the head end; rule_check_lv.c can);
+#  (2) R is written one cell shifted, 0 1 (1101)^n = 0 (1110)^n 1, so canon's rotation never cuts a digit boundary.
+# See AGDT_2026-12-31.md.  agDT_lv.rule is the same proof without the tricks (needs rule_check_lv).
+SPEC 1RB0LD_1LC1RE_1LF0RA_1LA1LD_1RC0RE_---1LC
+# RDP n: Lemma RD (AGDP) pass + sweep, stopped one step before the last A1 (head on j).
+RULE RDP INDUCTION n
+P E | 0 1010^n 1110
+Q A | 1 1110^n 1010
+BASE
+STEP 4
+INDSTEP
+STEP 4
+APPLY RDP
+STEP 4
+END
+# CID n: Lemma CI sweep over 2n+2 ones, turn at the 00 digit, erase; stopped on the last cell of the region.
+RULE CID INDUCTION n
+P D 0 0 11^n 1 | 1
+Q E 1 1 00^n 0 | 1
+BASE
+STEP 6
+INDSTEP
+STEP 2
+APPLY CID
+STEP 2
+END
+# CIA n: from RDP's end (A on j reading 1), C digit n is 00 and the n low digits are 11: C+1, E back on j reading 0.
+RULE CIA INDUCTION n
+P A 0 0 11^n | 1
+Q E 1 1 00^n | 0
+BASE
+STEP 4
+INDSTEP
+STEP 1
+APPLY CID
+STEP 1
+END
+# LOOP n: C low n digits 00 and R low n digits 1 (=111) -> 2^n - 1 loops (R-1, C+1) -> C low 11, R low 0 (=101).
+# LOOPM n (m free): the far digits are part of the same block (m of them), so the IH can be used with m:=m+1.
+RULE LOOPM INDUCTION n
+P E 00^n+m | 0 1 1101^n+m
+Q E 00^m 11^n | 0 1 0101^n 1101^m
+BASE
+INDSTEP
+APPLY LOOPM m:=m+1
+APPLY RDP
+APPLY CIA
+APPLY LOOPM m:=0
+END

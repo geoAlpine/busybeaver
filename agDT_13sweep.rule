@@ -1,0 +1,11 @@
+# agDT_13sweep.rule (agent DT, 2026-12-31): #13, the E/A sweep of AGDN §4 (Y_k ladder) forward, for every k.
+# E on a 0 followed by (10)^k: E0 (1RA), A1 (0RE) per pair.  Unmodified rule_check: RULES OK.
+SPEC 1RB0RE_0RC1RE_1RD1LE_0LE---_1RA1LF_1RF0LC
+RULE SWP INDUCTION n
+P E | 0 10^n
+Q E 10^n | 0
+BASE
+INDSTEP
+STEP 2
+APPLY SWP
+END

@@ -1,0 +1,11 @@
+# must FAIL in both: 0^(2n+1) has no suffix 0^(2n+2) (window side, no context to borrow).
+SPEC 1RB0LD_1LC1RE_1LF0RA_1LA1LD_1RC0RE_---1LC
+RULE ID DIRECT
+P E 00^n | 0
+Q E 00^n | 0
+END
+RULE T DIRECT
+P E 0 00^n | 0
+Q E 0 00^n | 0
+APPLY ID n:=n+1
+END
