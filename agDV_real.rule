@@ -1,0 +1,48 @@
+# agDV_real.rule (agent DV, 2026-12-31): F06, the REAL core cycle CC (header token 0 1111111 with its 2-digit inner
+# counter, R low digits 0101 0111, 4 R-decrements and C+2 per cycle) for every C' carry m and R' borrow n, and the level rule
+# REAL(n) (C' and R' coupled 1:1 through the core; INDSTEP applies REAL twice).  RDP and CID are copied from agDT_lvm.rule.
+# Unmodified rule_check -> RULES OK ... 4.  See AGDV_2026-12-31.md section 2.
+SPEC 1RB0LD_1LC1RE_1LF0RA_1LA1LD_1RC0RE_---1LC
+RULE RDP INDUCTION n
+P E | 0 1010^n 1110
+Q A | 1 1110^n 1010
+BASE
+STEP 4
+INDSTEP
+STEP 4
+APPLY RDP
+STEP 4
+END
+RULE CID INDUCTION n
+P D 0 0 11^n 1 | 1
+Q E 1 1 00^n 0 | 1
+BASE
+STEP 6
+INDSTEP
+STEP 2
+APPLY CID
+STEP 2
+END
+RULE CC DIRECT
+P E 0 0 11^m 1 1 | 0 1111111 0101 0111 0 1 0101^n 1101
+Q E 1 1 00^m 1 1 | 0 1111111 0101 0111 0 1 1101^n 0101
+STEP 5
+APPLY CID n:=m
+STEP 1
+STEP 8
+STEP 16
+STEP 12
+STEP 8
+APPLY RDP n:=n
+STEP 12
+STEP 16
+END
+RULE REAL INDUCTION n
+P E 00^n+m 1 1 | 0 1111111 0101 0111 0 1 1101^n+m
+Q E 00^m 11^n 1 1 | 0 1111111 0101 0111 0 1 0101^n 1101^m
+BASE
+INDSTEP
+APPLY REAL m:=m+1
+APPLY CC m:=n n:=n
+APPLY REAL m:=0
+END
