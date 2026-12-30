@@ -1,0 +1,23 @@
+# agDZ_fw4.rule (agent DZ, 2026-12-31): Lemma FW4 of AGDX as rule_check rules. Each rule stops ONE step before the head leaves the window.
+# FW4_3 contains the merged left token 1011 (the unique R-node of a width-4 token). Exit steps: see AGDZ section 1.
+SPEC 1RB0LD_1LC1RE_1LF0RA_1LA1LD_1RC0RE_---1LC
+RULE FW4_1 DIRECT
+P E | 0 1 0 0 1 1 1
+Q D | 1 1 1 0 1 0 1
+STEP 16
+END
+RULE FW4_2 DIRECT
+P E | 1 1 1 0 1 0 1
+Q B 0 0 0 1 0 1 | 1
+STEP 6
+END
+RULE FW4_3 DIRECT
+P D 1 0 1 1 0 0 0 1 0 1 | 1
+Q A | 1 1 1 0 1 1 1 0 1 0 1
+STEP 18
+END
+RULE FW4_4 DIRECT
+P E | 0 1 1 0 1 1 1
+Q A | 1 1 0 0 1 1 1
+STEP 4
+END
