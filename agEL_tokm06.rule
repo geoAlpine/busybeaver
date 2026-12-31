@@ -1,0 +1,208 @@
+# agEL_tokm06.rule (agent EL, 2026-12-31): the token rules of agEF_tok.rule re-proved by APPLY of the M06 rules only (no STEP line
+# in the token proofs). The M06 rules are copied verbatim from agEL_m06.rule. Exit-completed variants (suffix X, with the left
+# neighbour cell a) are proved for the agEF_tok rules that stop one step before the exit A1.
+# Events: (E reading 0) and (D, any cell).  Head = first cell after '|'.  Every rule goes from an event to the next event.
+# Unmodified rule_check -> RULES OK.  See AGEL_2026-12-31.md.
+SPEC 1RB0LD_1LC1RE_1LF0RA_1LA1LD_1RC0RE_---1LC
+# INIT: blank tape to the first event (E at cell 1, cells -1,0 = 1 1).
+RULE INIT DIRECT
+P A $ | $
+Q E $ 1 1 | $
+STEP 7
+END
+# ER: E erases a run of ones (lemma, used inside rules).
+RULE ER INDUCTION n
+P E | 1^n 0
+Q E 0^n | 0
+BASE
+INDSTEP
+STEP 1
+APPLY ER
+END
+# DR: D sweeps left over a maximal run of n+1 ones and stops on the 0 left of it.
+RULE DR INDUCTION n
+P D 0 1^n | 1
+Q D | 0 1^n 1
+BASE
+STEP 1
+INDSTEP
+STEP 1
+APPLY DR
+END
+# ZIG0 / ZIG1: D on 0 with a 1 on its left: D0 then A1; the 0 moves one cell right.
+RULE ZIG0 DIRECT
+P D 0 1 | 0
+Q D | 0 0 1
+STEP 2
+END
+RULE ZIG1 DIRECT
+P D 1 1 | 0
+Q D | 1 0 1
+STEP 2
+END
+# TURN: D on 0 with a 0 on its left: D0 A0 B1, then E erases the run on the right.
+RULE TURN DIRECT
+P D 0 | 0 1^n 0
+Q E 1 1 0^n | 0
+STEP 3
+APPLY ER n:=n
+END
+# CAS: the cascade round 0101 -> 1011, then E erases the rest of the run (= agEF_tok EL0 for n even, OL0 for n odd).
+RULE CAS DIRECT
+P E | 0 1 0 1 1^n 0
+Q E 1 0 1 1 0^n | 0
+STEP 4
+APPLY ER n:=n
+END
+# BNC: the bounce round 0100 -> 1110, E stays on the right phase.
+RULE BNC DIRECT
+P E | 0 1 0 0
+Q E 1 1 1 | 0
+STEP 9
+END
+# END rules: the round 011 -> 010 turns left (D one cell left of the round). The four right sides w after the 011 are the
+# four cases where c(e+3..e+6) is NOT 0 1 ? 0, i.e. the E0 at e is not an (H') violation.  a = the cell left of e.
+RULE END0A DIRECT
+P E 0 | 0 1 1 1
+Q D | 0 0 1 0 1
+STEP 5
+END
+RULE END1A DIRECT
+P E 1 | 0 1 1 1
+Q D | 1 0 1 0 1
+STEP 5
+END
+RULE END0B DIRECT
+P E 0 | 0 1 1 0 0
+Q D | 0 0 1 0 0 0
+STEP 5
+END
+RULE END1B DIRECT
+P E 1 | 0 1 1 0 0
+Q D | 1 0 1 0 0 0
+STEP 5
+END
+RULE END0C DIRECT
+P E 0 | 0 1 1 0 1 0 1
+Q D | 0 0 1 0 0 1 0 1
+STEP 5
+END
+RULE END1C DIRECT
+P E 1 | 0 1 1 0 1 0 1
+Q D | 1 0 1 0 0 1 0 1
+STEP 5
+END
+RULE END0D DIRECT
+P E 0 | 0 1 1 0 1 1 1
+Q D | 0 0 1 0 0 1 1 1
+STEP 5
+END
+RULE END1D DIRECT
+P E 1 | 0 1 1 0 1 1 1
+Q D | 1 0 1 0 0 1 1 1
+STEP 5
+END
+# CL: the C0/F1 chain over 1 1 (01)^m 0, ending with C1 A1 (lemma).
+RULE CL INDUCTION m
+P C 1 1 01^m | 0 1
+Q D | 0 0 1^2m+2
+BASE
+STEP 4
+INDSTEP
+STEP 2
+APPLY CL
+END
+# CH0 / CH1: the round 00 (E0 C0 F1) and the chain to its C1 stop.
+RULE CH0 DIRECT
+P E 1 | 0 0
+Q D | 0 0 1
+STEP 5
+END
+RULE CH1 DIRECT
+P E 1 1 01^m 0 | 0 0
+Q D | 0 0 1^2m+3
+STEP 3
+APPLY CL m:=m
+END
+# ---- agEF_tok token rules as M06 compositions ----
+RULE EL0 DIRECT
+P E | 0 1 0 1 11^m 0
+Q E 1 0 1 1 00^m | 0
+APPLY CAS n:=2m
+END
+RULE OL0 DIRECT
+P E | 0 1 0 1 1 11^m 0
+Q E 1 0 1 1 0 00^m | 0
+APPLY CAS n:=2m+1
+END
+RULE INC0 DIRECT
+P D 0 | 0 0
+Q E 1 1 | 0
+APPLY TURN n:=0
+END
+RULE INC1 DIRECT
+P D 0 0 11^m 1 | 1 0
+Q E 1 1 00^m 0 0 | 0
+APPLY DR n:=2m+1
+APPLY TURN n:=2m+2
+END
+RULE EL1X0 DIRECT
+P E 0 | 0 1 1 1 11^m 0
+Q D | 0 0 1 0 1 11^m 0
+APPLY END0A
+END
+RULE EL1X1 DIRECT
+P E 1 | 0 1 1 1 11^m 0
+Q D | 1 0 1 0 1 11^m 0
+APPLY END1A
+END
+RULE OL1X0 DIRECT
+P E 0 | 0 1 1 1 1 11^m 0
+Q D | 0 0 1 0 1 1 11^m 0
+APPLY END0A
+END
+RULE OL1X1 DIRECT
+P E 1 | 0 1 1 1 1 11^m 0
+Q D | 1 0 1 0 1 1 11^m 0
+APPLY END1A
+END
+RULE EXL0X0 DIRECT
+P D 0 1 0 1 | 1 0
+Q D | 0 0 1 1 1 0
+APPLY DR n:=1
+APPLY ZIG0
+END
+RULE EXL0X1 DIRECT
+P D 1 1 0 1 | 1 0
+Q D | 1 0 1 1 1 0
+APPLY DR n:=1
+APPLY ZIG1
+END
+RULE EXL1X0 DIRECT
+P D 0 1 0 1 1 11^m 1 | 1 0
+Q D | 0 0 1 1 1 11^m 1 1 0
+APPLY DR n:=2m+3
+APPLY ZIG0
+END
+RULE EXL1X1 DIRECT
+P D 1 1 0 1 1 11^m 1 | 1 0
+Q D | 1 0 1 1 1 11^m 1 1 0
+APPLY DR n:=2m+3
+APPLY ZIG1
+END
+RULE OEXLX0 DIRECT
+P D 0 1 0 1 1 0 11^m 1 | 1 0
+Q D | 0 0 1 1 0 1 11^m 1 1 0
+APPLY DR n:=2m+1
+APPLY ZIG1
+APPLY DR n:=0
+APPLY ZIG0
+END
+RULE OEXLX1 DIRECT
+P D 1 1 0 1 1 0 11^m 1 | 1 0
+Q D | 1 0 1 1 0 1 11^m 1 1 0
+APPLY DR n:=2m+1
+APPLY ZIG1
+APPLY DR n:=0
+APPLY ZIG1
+END
