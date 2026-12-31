@@ -1,0 +1,2312 @@
+# agFA_rules.rule (agent FA, 2026-12-31): segment rules for the left pass of a visit of #13 (AGFA_2026-12-31.md §1).
+# All rules start and end with the head in state E.  Head = first cell after '|'.  Unmodified rule_check -> RULES OK.
+# Base rules are copied verbatim from agEX_rules.rule (SR0 SR1 ZR0 ZR1 ZZR0 ZZR1 SL DL ZL0 ZG LEND DLEND RB DLC ZL ZZL)
+# and re-certified here; the new rules are SLEND, DZ0, DZZ, DLBOT and the whole-visit checks W1..W4.
+SPEC 1RB0RE_0RC1RE_1RD1LE_0LE---_1RA1LF_1RF0LC
+RULE SR0 INDUCTION n
+P E | 01^n 0
+Q E 10^n | 0
+BASE
+INDSTEP
+STEP 2
+APPLY SR0
+END
+RULE SR1 INDUCTION n
+P E | 01^n 1
+Q E 10^n | 1
+BASE
+INDSTEP
+STEP 2
+APPLY SR1
+END
+RULE SL INDUCTION n
+P E 10^n | 1
+Q E | 1 10^n
+BASE
+INDSTEP
+STEP 4
+APPLY SL
+END
+RULE DL INDUCTION n
+P E 01^n | 1
+Q E | 1 01^n
+BASE
+INDSTEP
+STEP 4
+APPLY DL
+END
+RULE ZR0 DIRECT
+P E | 0 0 1 01^n 0
+Q E 1 1 1 10^n | 0
+STEP 3
+APPLY SR0 n:=n
+END
+RULE ZR1 DIRECT
+P E | 0 0 1 01^n 1
+Q E 1 1 1 10^n | 1
+STEP 3
+APPLY SR1 n:=n
+END
+RULE ZZR0 DIRECT
+P E | 0 0 0 1 01^n 0
+Q E 1 1 1 0 10^n | 0
+STEP 6
+APPLY SR0 n:=n
+END
+RULE ZZR1 DIRECT
+P E | 0 0 0 1 01^n 1
+Q E 1 1 1 0 10^n | 1
+STEP 6
+APPLY SR1 n:=n
+END
+RULE ZL0 DIRECT
+P E 1 1 1 | 1
+Q E | 1 1 0 1
+STEP 3
+END
+RULE ZG DIRECT
+P E 0 1 1 | 1 1
+Q E | 1 1 0 1 0
+STEP 15
+END
+RULE LEND DIRECT
+P E $ | 1
+Q E $ | 0 1 0
+STEP 4
+END
+RULE DLEND DIRECT
+P E $ 1 | 1
+Q E $ | 0 1 0 0 1
+STEP 8
+END
+RULE RB DIRECT
+P E 1 0 | $
+Q E 1 | 1 0 1 1 0 $
+STEP 13
+END
+RULE DLC INDUCTION n
+P E 10^n 1 | 1
+Q E 1 | 1 01^n
+BASE
+INDSTEP
+STEP 4
+APPLY DLC
+END
+RULE ZL DIRECT
+P E 1 1 1 10^n | 1
+Q E | 1 1 0 1 10^n
+APPLY SL n:=n
+APPLY ZL0
+END
+RULE ZZL DIRECT
+P E 0 1 1 1 0 10^n | 1
+Q E | 1 1 0 1 0 0 10^n
+APPLY SL n:=n+1
+APPLY ZG
+END
+# ---------------- new segment rules ----------------
+# SLEND: bottom block (10)^k0 in SL mode, then the left end: the next E record.
+RULE SLEND DIRECT
+P E $ 10^n | 1
+Q E $ | 0 1 0 10^n
+APPLY SL n:=n
+APPLY LEND
+END
+# DZ0: a Z segment with gap g = n+2 >= 2 in DL mode (head on the last cell of its right-pass output, now 1),
+#      the cell below the segment is 0.  The defect moves +2 and becomes 1; the head ends on the cell below (now 1).
+RULE DZ0 DIRECT
+P E 0 1 1 1 1 01^n | 1
+Q E | 1 0 1 1 0 1 01^n
+APPLY DLC n:=n
+APPLY ZL0
+APPLY DL n:=1
+END
+# DZ1: a Z segment with gap g = n+2 >= 2 in DL mode whose lower neighbour is a Z segment with gap 1 (its output 1 1 1);
+#      the cell below that one is 0.  Both defects move +2 and become 1; the head ends on the cell below the lower one.
+RULE DZ1 DIRECT
+P E 0 1 1 1 1 1 1 1 01^n | 1
+Q E | 1 0 1 1 0 1 1 0 1 01^n
+APPLY DLC n:=n
+APPLY ZL0
+APPLY ZL0
+APPLY DL n:=1
+END
+# DZZ: a ZZ segment (gap above the pair g = n+1 >= 1) in DL mode: both defects vanish; the head ends on the first
+#      cell above the segment below, reading 1, in SL mode.
+RULE DZZ DIRECT
+P E 1 1 1 01^n | 1
+Q E | 1 1 0 1 01^n
+APPLY DLC n:=n
+APPLY ZL0
+END
+# DLBOT: bottom block (10)^k0 (k0 = n+1) in DL mode, then the left end: a new 0-defect at lo'+2.
+RULE DLBOT DIRECT
+P E $ 10^n 1 | 1
+Q E $ | 0 1 0 0 1 01^n
+APPLY DLC n:=n
+APPLY DLEND
+END
+# ---------------- whole visits built only from the segment rules (checks of the composition) ----------------
+# (rule_check matches a $ side of an APPLYed P only as a whole form; SLEND and DLBOT are therefore used through their
+#  two components SL+LEND and DLC+DLEND below.  The components are exactly the APPLY lines of SLEND and DLBOT.)
+# W1 = C0 with two Z segments below the pair (DL passes two Z with gaps p+2, q+2):
+#   k0=n+1, d1=0 k1=p+2, d2=0 k2=q+2, pair d3 d4 (k3=0), gap above pair m+1, d5=1.
+RULE W1 DIRECT
+P E $ | 01^n+1 0 01^p+2 0 01^q+2 0 0 01^m+1 1
+Q E $ | 0 1 0 01^n+2 1 01^p+2 1 01^q+1 1 0 1 0 01^m 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZZR1 n:=m
+APPLY ZZL n:=m
+APPLY DZ0 n:=q
+APPLY DZ0 n:=p
+APPLY DLC n:=n
+APPLY DLEND
+END
+# W2 = two pairs below the bounce: the upper pair turns SL into DL, the lower pair (in DL) vanishes and turns DL back
+#   into SL.  k0=n+1, pair d1 d2, gap p+1, Z d3 with gap q+2, pair d4 d5, gap m+1, d6=1.
+RULE W2 DIRECT
+P E $ | 01^n+1 0 0 01^p+1 0 01^q+2 0 0 01^m+1 1
+Q E $ | 01^n+p+5 1 01^q+1 1 0 1 0 01^m 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=p
+APPLY ZR0 n:=q+1
+APPLY ZZR1 n:=m
+APPLY ZZL n:=m
+APPLY DZ0 n:=q
+APPLY DZZ n:=p
+APPLY SL n:=n+1
+APPLY LEND
+END
+# W3 = R with two Z segments (gaps p+2 and m+2): the right end, DL over both, the left end.
+RULE W3 DIRECT
+P E $ | 01^n+1 0 01^p+2 0 01^m+2 $
+Q E $ | 0 1 0 01^n+2 1 01^p+2 1 01^m+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=m+1
+APPLY RB
+APPLY DZ0 n:=m
+APPLY DZ0 n:=p
+APPLY DLC n:=n
+APPLY DLEND
+END
+# W4 = V with three Z segments below the bounce (SL mode throughout): gaps p+1, q+1, m+3 (k_{j-1} = m+3 -> m+1).
+RULE W4 DIRECT
+P E $ | 01^n 0 0 1 01^p 0 0 1 01^q 0 0 1 01^m+2 1
+Q E $ | 01^n+3 1 01^p+1 1 01^q+1 1 01^m+1 0
+APPLY SR0 n:=n
+APPLY ZR0 n:=p
+APPLY ZR0 n:=q
+APPLY ZR1 n:=m+2
+APPLY ZL n:=m+2
+APPLY ZL n:=q
+APPLY ZL n:=p
+APPLY SL n:=n
+APPLY LEND
+END
+# W5 = R with a Z of gap 1 between two Z of gaps p+2, m+2 (the case of agFA_rules DZ1; the orbit has 10 such visits).
+RULE W5 DIRECT
+P E $ | 01^n+1 0 01^p+2 0 01 0 01^m+2 $
+Q E $ | 0 1 0 01^n+2 1 01^p+2 1 01 1 01^m+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=m+1
+APPLY RB
+APPLY DZ1 n:=m
+APPLY DZ0 n:=p
+APPLY DLC n:=n
+APPLY DLEND
+END
+# W6 = C0 with a Z of gap 1 below the pair's lower neighbour Z (gap q+2), and a Z of gap p+2 below it.
+RULE W6 DIRECT
+P E $ | 01^n+1 0 01^p+2 0 01 0 01^q+2 0 0 01^m+1 1
+Q E $ | 0 1 0 01^n+2 1 01^p+2 1 01 1 01^q+1 1 0 1 0 01^m 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=q+1
+APPLY ZZR1 n:=m
+APPLY ZZL n:=m
+APPLY DZ1 n:=q
+APPLY DZ0 n:=p
+APPLY DLC n:=n
+APPLY DLEND
+END
+# W7 = R with the top segment a Z of gap 1 (RB0) above a Z of gap p+2.
+RULE RB0 DIRECT
+P E 0 1 1 1 | $
+Q E | 1 0 1 1 0 1 1 0 $
+STEP 16
+END
+RULE W7 DIRECT
+P E $ | 01^n+1 0 01^p+2 0 01 $
+Q E $ | 0 1 0 01^n+2 1 01^p+2 1 01 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZ0 n:=p
+APPLY DLC n:=n
+APPLY DLEND
+END
+# ===== agFE whole-visit rules (generated by agFE_gen.c 4) =====
+# FE_B: type V, rows 8 3, annihilations 0; G(s) = n+2 0:0
+RULE FE_B DIRECT
+P E $ | 01^n+1 1
+Q E $ | 01^n+2 0
+APPLY SR1 n:=n+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R: type R, rows 9 7, annihilations 0; G(s) = 1 0:n+2 1:0
+RULE FE_R DIRECT
+P E $ | 01^n+1 $
+Q E $ | 01^1 0 01^n+2 1 $
+APPLY SR0 n:=n+1
+APPLY RB
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Z1: type A, rows 8 1 3, annihilations 1; G(s) = n+4
+RULE FE_B_Z1 DIRECT
+P E $ | 01^n+1 0 01^1 1
+Q E $ | 01^n+4
+APPLY SR0 n:=n+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Z1: type R, rows 10 7, annihilations 0; G(s) = 1 0:n+2 1:1 1:0
+RULE FE_R_Z1 DIRECT
+P E $ | 01^n+1 0 01^1 $
+Q E $ | 01^1 0 01^n+2 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Zg: type V, rows 8 1 3, annihilations 0; G(s) = n+4 1:m 0:0
+RULE FE_B_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 1
+Q E $ | 01^n+4 1 01^m 0
+APPLY SR0 n:=n+1
+APPLY ZR1 n:=m+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Zg: type R, rows 9 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+2 1:0
+RULE FE_R_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 $
+Q E $ | 01^1 0 01^n+2 1 01^m+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY RB
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_ZZ: type C0, rows 8 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+1 0:0
+RULE FE_B_ZZ DIRECT
+P E $ | 01^n+1 0 0 01^m+2 1
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+1 0
+APPLY SR0 n:=n+1
+APPLY ZZR1 n:=m+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_ZZ: type none, rows 9 6 3, annihilations 0; G(s) = n+m+6 1:0
+RULE FE_R_ZZ DIRECT
+P E $ | 01^n+1 0 0 01^m+2 $
+Q E $ | 01^n+m+6 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY RB
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Zg_Z1: type A, rows 8 1 1 3, annihilations 1; G(s) = n+4 1:m+2
+RULE FE_B_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^1 1
+Q E $ | 01^n+4 1 01^m+2
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Zg_Z1: type R, rows 10 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+2 1:1 1:0
+RULE FE_R_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^1 $
+Q E $ | 01^1 0 01^n+2 1 01^m+2 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_ZZ_Z1: type C0+A(skip), rows 8 1 2 7, annihilations 1; G(s) = 1 0:n+1 1:1 0:m+3
+RULE FE_B_ZZ_Z1 DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^1 1
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+3
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_ZZ_Z1: type none, rows 10 6 3, annihilations 0; G(s) = n+m+6 1:1 1:0
+RULE FE_R_ZZ_Z1 DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^1 $
+Q E $ | 01^n+m+6 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Z1_Zg: type V, rows 8 1 1 3, annihilations 0; G(s) = n+4 1:1 1:p 0:0
+RULE FE_B_Z1_Zg DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 1
+Q E $ | 01^n+4 1 01^1 1 01^p 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR1 n:=p+1
+APPLY ZL n:=p+1
+APPLY ZL n:=0
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Z1_Zg: type R, rows 9 5 7, annihilations 0; G(s) = 1 0:n+2 1:1 1:p+2 1:0
+RULE FE_R_Z1_Zg DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 $
+Q E $ | 01^1 0 01^n+2 1 01^1 1 01^p+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY RB
+APPLY DZ1 n:=p
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Zg_Zg: type V, rows 8 1 1 3, annihilations 0; G(s) = n+4 1:m+2 1:p 0:0
+RULE FE_B_Zg_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 1
+Q E $ | 01^n+4 1 01^m+2 1 01^p 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR1 n:=p+1
+APPLY ZL n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Zg_Zg: type R, rows 9 4 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+2 1:p+2 1:0
+RULE FE_R_Zg_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 $
+Q E $ | 01^1 0 01^n+2 1 01^m+2 1 01^p+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY RB
+APPLY DZ0 n:=p
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_ZZ_Zg: type C0, rows 8 1 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+3 1:p 0:0
+RULE FE_B_ZZ_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 1
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+3 1 01^p 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR1 n:=p+1
+APPLY ZL n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_ZZ_Zg: type none, rows 9 4 6 3, annihilations 0; G(s) = n+m+6 1:p+2 1:0
+RULE FE_R_ZZ_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 $
+Q E $ | 01^n+m+6 1 01^p+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY RB
+APPLY DZ0 n:=p
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Zg_ZZ: type C0, rows 8 2 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+1 1:1 0:p+1 0:0
+RULE FE_B_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 1
+Q E $ | 01^1 0 01^n+2 1 01^m+1 1 01^1 0 01^p+1 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR1 n:=p+1
+APPLY ZZL n:=p+1
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_Zg_ZZ: type none, rows 9 6 1 3, annihilations 0; G(s) = n+4 1:m+p+4 1:0
+RULE FE_R_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 $
+Q E $ | 01^n+4 1 01^m+p+4 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY RB
+APPLY DZZ n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_ZZ_ZZ: type none, rows 8 2 6 3, annihilations 0; G(s) = n+m+5 1:1 0:p+1 0:0
+RULE FE_B_ZZ_ZZ DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 1
+Q E $ | 01^n+m+5 1 01^1 0 01^p+1 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR1 n:=p+1
+APPLY ZZL n:=p+1
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_ZZ_ZZ: type none, rows 9 6 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+p+5 1:0
+RULE FE_R_ZZ_ZZ DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 $
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+p+5 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY RB
+APPLY DZZ n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Z1_Zg_Z1: type A, rows 8 1 1 1 3, annihilations 1; G(s) = n+4 1:1 1:p+2
+RULE FE_B_Z1_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 01^1 1
+Q E $ | 01^n+4 1 01^1 1 01^p+2
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY ZL n:=p+1
+APPLY ZL n:=0
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Z1_Zg_Z1: type R, rows 10 5 7, annihilations 0; G(s) = 1 0:n+2 1:1 1:p+2 1:1 1:0
+RULE FE_R_Z1_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 01^1 $
+Q E $ | 01^1 0 01^n+2 1 01^1 1 01^p+2 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZ1 n:=p
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Zg_Zg_Z1: type A, rows 8 1 1 1 3, annihilations 1; G(s) = n+4 1:m+2 1:p+2
+RULE FE_B_Zg_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 01^1 1
+Q E $ | 01^n+4 1 01^m+2 1 01^p+2
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY ZL n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Zg_Zg_Z1: type R, rows 10 4 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+2 1:p+2 1:1 1:0
+RULE FE_R_Zg_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 01^1 $
+Q E $ | 01^1 0 01^n+2 1 01^m+2 1 01^p+2 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZ0 n:=p
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_ZZ_Zg_Z1: type C0+A(skip), rows 8 1 1 2 7, annihilations 1; G(s) = 1 0:n+1 1:1 0:m+3 1:p+2
+RULE FE_B_ZZ_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 01^1 1
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+3 1 01^p+2
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY ZL n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_ZZ_Zg_Z1: type none, rows 10 4 6 3, annihilations 0; G(s) = n+m+6 1:p+2 1:1 1:0
+RULE FE_R_ZZ_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 01^1 $
+Q E $ | 01^n+m+6 1 01^p+2 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZ0 n:=p
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Zg_ZZ_Z1: type C0+A(skip), rows 8 1 2 4 7, annihilations 1; G(s) = 1 0:n+2 1:m+1 1:1 0:p+3
+RULE FE_B_Zg_ZZ_Z1 DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 01^1 1
+Q E $ | 01^1 0 01^n+2 1 01^m+1 1 01^1 0 01^p+3
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY ZZL n:=p+1
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_Zg_ZZ_Z1: type none, rows 10 6 1 3, annihilations 0; G(s) = n+4 1:m+p+4 1:1 1:0
+RULE FE_R_Zg_ZZ_Z1 DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 01^1 $
+Q E $ | 01^n+4 1 01^m+p+4 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZZ n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_ZZ_ZZ_Z1: type none, rows 8 1 2 6 3, annihilations 1; G(s) = n+m+5 1:1 0:p+3
+RULE FE_B_ZZ_ZZ_Z1 DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 01^1 1
+Q E $ | 01^n+m+5 1 01^1 0 01^p+3
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY ZZL n:=p+1
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_ZZ_ZZ_Z1: type none, rows 10 6 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+p+5 1:1 1:0
+RULE FE_R_ZZ_ZZ_Z1 DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 01^1 $
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+p+5 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZZ n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Zg_Z1_Zg: type V, rows 8 1 1 1 3, annihilations 0; G(s) = n+4 1:m+2 1:1 1:q 0:0
+RULE FE_B_Zg_Z1_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^1 0 01^q+2 1
+Q E $ | 01^n+4 1 01^m+2 1 01^1 1 01^q 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=0
+APPLY ZR1 n:=q+1
+APPLY ZL n:=q+1
+APPLY ZL n:=0
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Zg_Z1_Zg: type R, rows 9 5 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+2 1:1 1:q+2 1:0
+RULE FE_R_Zg_Z1_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^1 0 01^q+2 $
+Q E $ | 01^1 0 01^n+2 1 01^m+2 1 01^1 1 01^q+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=q+1
+APPLY RB
+APPLY DZ1 n:=q
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_ZZ_Z1_Zg: type C0, rows 8 1 1 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+3 1:1 1:q 0:0
+RULE FE_B_ZZ_Z1_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^1 0 01^q+2 1
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+3 1 01^1 1 01^q 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=0
+APPLY ZR1 n:=q+1
+APPLY ZL n:=q+1
+APPLY ZL n:=0
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_ZZ_Z1_Zg: type none, rows 9 5 6 3, annihilations 0; G(s) = n+m+6 1:1 1:q+2 1:0
+RULE FE_R_ZZ_Z1_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^1 0 01^q+2 $
+Q E $ | 01^n+m+6 1 01^1 1 01^q+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=q+1
+APPLY RB
+APPLY DZ1 n:=q
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Z1_Zg_Zg: type V, rows 8 1 1 1 3, annihilations 0; G(s) = n+4 1:1 1:p+2 1:q 0:0
+RULE FE_B_Z1_Zg_Zg DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 01^q+2 1
+Q E $ | 01^n+4 1 01^1 1 01^p+2 1 01^q 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZR1 n:=q+1
+APPLY ZL n:=q+1
+APPLY ZL n:=p+1
+APPLY ZL n:=0
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Z1_Zg_Zg: type R, rows 9 4 5 7, annihilations 0; G(s) = 1 0:n+2 1:1 1:p+2 1:q+2 1:0
+RULE FE_R_Z1_Zg_Zg DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 01^q+2 $
+Q E $ | 01^1 0 01^n+2 1 01^1 1 01^p+2 1 01^q+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY RB
+APPLY DZ0 n:=q
+APPLY DZ1 n:=p
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Zg_Zg_Zg: type V, rows 8 1 1 1 3, annihilations 0; G(s) = n+4 1:m+2 1:p+2 1:q 0:0
+RULE FE_B_Zg_Zg_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 01^q+2 1
+Q E $ | 01^n+4 1 01^m+2 1 01^p+2 1 01^q 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR1 n:=q+1
+APPLY ZL n:=q+1
+APPLY ZL n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Zg_Zg_Zg: type R, rows 9 4 4 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+2 1:p+2 1:q+2 1:0
+RULE FE_R_Zg_Zg_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 01^q+2 $
+Q E $ | 01^1 0 01^n+2 1 01^m+2 1 01^p+2 1 01^q+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY RB
+APPLY DZ0 n:=q
+APPLY DZ0 n:=p
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_ZZ_Zg_Zg: type C0, rows 8 1 1 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+3 1:p+2 1:q 0:0
+RULE FE_B_ZZ_Zg_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 01^q+2 1
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+3 1 01^p+2 1 01^q 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR1 n:=q+1
+APPLY ZL n:=q+1
+APPLY ZL n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_ZZ_Zg_Zg: type none, rows 9 4 4 6 3, annihilations 0; G(s) = n+m+6 1:p+2 1:q+2 1:0
+RULE FE_R_ZZ_Zg_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 01^q+2 $
+Q E $ | 01^n+m+6 1 01^p+2 1 01^q+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY RB
+APPLY DZ0 n:=q
+APPLY DZ0 n:=p
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Zg_ZZ_Zg: type C0, rows 8 1 2 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+1 1:1 0:p+3 1:q 0:0
+RULE FE_B_Zg_ZZ_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 01^q+2 1
+Q E $ | 01^1 0 01^n+2 1 01^m+1 1 01^1 0 01^p+3 1 01^q 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR1 n:=q+1
+APPLY ZL n:=q+1
+APPLY ZZL n:=p+1
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_Zg_ZZ_Zg: type none, rows 9 4 6 1 3, annihilations 0; G(s) = n+4 1:m+p+4 1:q+2 1:0
+RULE FE_R_Zg_ZZ_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 01^q+2 $
+Q E $ | 01^n+4 1 01^m+p+4 1 01^q+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY RB
+APPLY DZ0 n:=q
+APPLY DZZ n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_ZZ_ZZ_Zg: type none, rows 8 1 2 6 3, annihilations 0; G(s) = n+m+5 1:1 0:p+3 1:q 0:0
+RULE FE_B_ZZ_ZZ_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 01^q+2 1
+Q E $ | 01^n+m+5 1 01^1 0 01^p+3 1 01^q 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR1 n:=q+1
+APPLY ZL n:=q+1
+APPLY ZZL n:=p+1
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_ZZ_ZZ_Zg: type none, rows 9 4 6 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+p+5 1:q+2 1:0
+RULE FE_R_ZZ_ZZ_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 01^q+2 $
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+p+5 1 01^q+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY RB
+APPLY DZ0 n:=q
+APPLY DZZ n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Z1_Zg_ZZ: type C0, rows 8 2 5 7, annihilations 0; G(s) = 1 0:n+2 1:1 1:p+1 1:1 0:q+1 0:0
+RULE FE_B_Z1_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 0 01^q+2 1
+Q E $ | 01^1 0 01^n+2 1 01^1 1 01^p+1 1 01^1 0 01^q+1 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZZR1 n:=q+1
+APPLY ZZL n:=q+1
+APPLY DZ1 n:=p
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_Z1_Zg_ZZ: type none, rows 9 6 1 1 3, annihilations 0; G(s) = n+4 1:1 1:p+q+4 1:0
+RULE FE_R_Z1_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 0 01^q+2 $
+Q E $ | 01^n+4 1 01^1 1 01^p+q+4 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY RB
+APPLY DZZ n:=q+1
+APPLY ZL n:=p+1
+APPLY ZL n:=0
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Zg_Zg_ZZ: type C0, rows 8 2 4 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+2 1:p+1 1:1 0:q+1 0:0
+RULE FE_B_Zg_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 0 01^q+2 1
+Q E $ | 01^1 0 01^n+2 1 01^m+2 1 01^p+1 1 01^1 0 01^q+1 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZZR1 n:=q+1
+APPLY ZZL n:=q+1
+APPLY DZ0 n:=p
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_Zg_Zg_ZZ: type none, rows 9 6 1 1 3, annihilations 0; G(s) = n+4 1:m+2 1:p+q+4 1:0
+RULE FE_R_Zg_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 0 01^q+2 $
+Q E $ | 01^n+4 1 01^m+2 1 01^p+q+4 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY RB
+APPLY DZZ n:=q+1
+APPLY ZL n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_ZZ_Zg_ZZ: type none, rows 8 2 4 6 3, annihilations 0; G(s) = n+m+6 1:p+1 1:1 0:q+1 0:0
+RULE FE_B_ZZ_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 0 01^q+2 1
+Q E $ | 01^n+m+6 1 01^p+1 1 01^1 0 01^q+1 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZZR1 n:=q+1
+APPLY ZZL n:=q+1
+APPLY DZ0 n:=p
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_ZZ_Zg_ZZ: type none, rows 9 6 1 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+3 1:p+q+4 1:0
+RULE FE_R_ZZ_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 0 01^q+2 $
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+3 1 01^p+q+4 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY RB
+APPLY DZZ n:=q+1
+APPLY ZL n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Zg_ZZ_ZZ: type none, rows 8 2 6 1 3, annihilations 0; G(s) = n+4 1:m+p+3 1:1 0:q+1 0:0
+RULE FE_B_Zg_ZZ_ZZ DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 0 01^q+2 1
+Q E $ | 01^n+4 1 01^m+p+3 1 01^1 0 01^q+1 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZZR1 n:=q+1
+APPLY ZZL n:=q+1
+APPLY DZZ n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Zg_ZZ_ZZ: type none, rows 9 6 2 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+1 1:1 0:p+q+5 1:0
+RULE FE_R_Zg_ZZ_ZZ DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 0 01^q+2 $
+Q E $ | 01^1 0 01^n+2 1 01^m+1 1 01^1 0 01^p+q+5 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY RB
+APPLY DZZ n:=q+1
+APPLY ZZL n:=p+1
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_ZZ_ZZ_ZZ: type none, rows 8 2 6 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+p+4 1:1 0:q+1 0:0
+RULE FE_B_ZZ_ZZ_ZZ DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 0 01^q+2 1
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+p+4 1 01^1 0 01^q+1 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZZR1 n:=q+1
+APPLY ZZL n:=q+1
+APPLY DZZ n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_ZZ_ZZ_ZZ: type none, rows 9 6 2 6 3, annihilations 0; G(s) = n+m+5 1:1 0:p+q+5 1:0
+RULE FE_R_ZZ_ZZ_ZZ DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 0 01^q+2 $
+Q E $ | 01^n+m+5 1 01^1 0 01^p+q+5 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY RB
+APPLY DZZ n:=q+1
+APPLY ZZL n:=p+1
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Zg_Z1_Zg_Z1: type A, rows 8 1 1 1 1 3, annihilations 1; G(s) = n+4 1:m+2 1:1 1:q+2
+RULE FE_B_Zg_Z1_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^1 0 01^q+2 0 01^1 1
+Q E $ | 01^n+4 1 01^m+2 1 01^1 1 01^q+2
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=q+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY ZL n:=q+1
+APPLY ZL n:=0
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Zg_Z1_Zg_Z1: type R, rows 10 5 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+2 1:1 1:q+2 1:1 1:0
+RULE FE_R_Zg_Z1_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^1 0 01^q+2 0 01^1 $
+Q E $ | 01^1 0 01^n+2 1 01^m+2 1 01^1 1 01^q+2 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=q+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZ1 n:=q
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_ZZ_Z1_Zg_Z1: type C0+A(skip), rows 8 1 1 1 2 7, annihilations 1; G(s) = 1 0:n+1 1:1 0:m+3 1:1 1:q+2
+RULE FE_B_ZZ_Z1_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^1 0 01^q+2 0 01^1 1
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+3 1 01^1 1 01^q+2
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=q+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY ZL n:=q+1
+APPLY ZL n:=0
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_ZZ_Z1_Zg_Z1: type none, rows 10 5 6 3, annihilations 0; G(s) = n+m+6 1:1 1:q+2 1:1 1:0
+RULE FE_R_ZZ_Z1_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^1 0 01^q+2 0 01^1 $
+Q E $ | 01^n+m+6 1 01^1 1 01^q+2 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=q+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZ1 n:=q
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Z1_Zg_Zg_Z1: type A, rows 8 1 1 1 1 3, annihilations 1; G(s) = n+4 1:1 1:p+2 1:q+2
+RULE FE_B_Z1_Zg_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 01^q+2 0 01^1 1
+Q E $ | 01^n+4 1 01^1 1 01^p+2 1 01^q+2
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY ZL n:=q+1
+APPLY ZL n:=p+1
+APPLY ZL n:=0
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Z1_Zg_Zg_Z1: type R, rows 10 4 5 7, annihilations 0; G(s) = 1 0:n+2 1:1 1:p+2 1:q+2 1:1 1:0
+RULE FE_R_Z1_Zg_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 01^q+2 0 01^1 $
+Q E $ | 01^1 0 01^n+2 1 01^1 1 01^p+2 1 01^q+2 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZ0 n:=q
+APPLY DZ1 n:=p
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Zg_Zg_Zg_Z1: type A, rows 8 1 1 1 1 3, annihilations 1; G(s) = n+4 1:m+2 1:p+2 1:q+2
+RULE FE_B_Zg_Zg_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 01^q+2 0 01^1 1
+Q E $ | 01^n+4 1 01^m+2 1 01^p+2 1 01^q+2
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY ZL n:=q+1
+APPLY ZL n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Zg_Zg_Zg_Z1: type R, rows 10 4 4 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+2 1:p+2 1:q+2 1:1 1:0
+RULE FE_R_Zg_Zg_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 01^q+2 0 01^1 $
+Q E $ | 01^1 0 01^n+2 1 01^m+2 1 01^p+2 1 01^q+2 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZ0 n:=q
+APPLY DZ0 n:=p
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_ZZ_Zg_Zg_Z1: type C0+A(skip), rows 8 1 1 1 2 7, annihilations 1; G(s) = 1 0:n+1 1:1 0:m+3 1:p+2 1:q+2
+RULE FE_B_ZZ_Zg_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 01^q+2 0 01^1 1
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+3 1 01^p+2 1 01^q+2
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY ZL n:=q+1
+APPLY ZL n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_ZZ_Zg_Zg_Z1: type none, rows 10 4 4 6 3, annihilations 0; G(s) = n+m+6 1:p+2 1:q+2 1:1 1:0
+RULE FE_R_ZZ_Zg_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 01^q+2 0 01^1 $
+Q E $ | 01^n+m+6 1 01^p+2 1 01^q+2 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZ0 n:=q
+APPLY DZ0 n:=p
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Zg_ZZ_Zg_Z1: type C0+A(skip), rows 8 1 1 2 4 7, annihilations 1; G(s) = 1 0:n+2 1:m+1 1:1 0:p+3 1:q+2
+RULE FE_B_Zg_ZZ_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 01^q+2 0 01^1 1
+Q E $ | 01^1 0 01^n+2 1 01^m+1 1 01^1 0 01^p+3 1 01^q+2
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY ZL n:=q+1
+APPLY ZZL n:=p+1
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_Zg_ZZ_Zg_Z1: type none, rows 10 4 6 1 3, annihilations 0; G(s) = n+4 1:m+p+4 1:q+2 1:1 1:0
+RULE FE_R_Zg_ZZ_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 01^q+2 0 01^1 $
+Q E $ | 01^n+4 1 01^m+p+4 1 01^q+2 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZ0 n:=q
+APPLY DZZ n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_ZZ_ZZ_Zg_Z1: type none, rows 8 1 1 2 6 3, annihilations 1; G(s) = n+m+5 1:1 0:p+3 1:q+2
+RULE FE_B_ZZ_ZZ_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 01^q+2 0 01^1 1
+Q E $ | 01^n+m+5 1 01^1 0 01^p+3 1 01^q+2
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY ZL n:=q+1
+APPLY ZZL n:=p+1
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_ZZ_ZZ_Zg_Z1: type none, rows 10 4 6 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+p+5 1:q+2 1:1 1:0
+RULE FE_R_ZZ_ZZ_Zg_Z1 DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 01^q+2 0 01^1 $
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+p+5 1 01^q+2 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZ0 n:=q
+APPLY DZZ n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Z1_Zg_ZZ_Z1: type C0+A(skip), rows 8 1 2 5 7, annihilations 1; G(s) = 1 0:n+2 1:1 1:p+1 1:1 0:q+3
+RULE FE_B_Z1_Zg_ZZ_Z1 DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 0 01^q+2 0 01^1 1
+Q E $ | 01^1 0 01^n+2 1 01^1 1 01^p+1 1 01^1 0 01^q+3
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY ZZL n:=q+1
+APPLY DZ1 n:=p
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_Z1_Zg_ZZ_Z1: type none, rows 10 6 1 1 3, annihilations 0; G(s) = n+4 1:1 1:p+q+4 1:1 1:0
+RULE FE_R_Z1_Zg_ZZ_Z1 DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 0 01^q+2 0 01^1 $
+Q E $ | 01^n+4 1 01^1 1 01^p+q+4 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZZ n:=q+1
+APPLY ZL n:=p+1
+APPLY ZL n:=0
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Zg_Zg_ZZ_Z1: type C0+A(skip), rows 8 1 2 4 4 7, annihilations 1; G(s) = 1 0:n+2 1:m+2 1:p+1 1:1 0:q+3
+RULE FE_B_Zg_Zg_ZZ_Z1 DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 0 01^q+2 0 01^1 1
+Q E $ | 01^1 0 01^n+2 1 01^m+2 1 01^p+1 1 01^1 0 01^q+3
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY ZZL n:=q+1
+APPLY DZ0 n:=p
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_Zg_Zg_ZZ_Z1: type none, rows 10 6 1 1 3, annihilations 0; G(s) = n+4 1:m+2 1:p+q+4 1:1 1:0
+RULE FE_R_Zg_Zg_ZZ_Z1 DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 0 01^q+2 0 01^1 $
+Q E $ | 01^n+4 1 01^m+2 1 01^p+q+4 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZZ n:=q+1
+APPLY ZL n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_ZZ_Zg_ZZ_Z1: type none, rows 8 1 2 4 6 3, annihilations 1; G(s) = n+m+6 1:p+1 1:1 0:q+3
+RULE FE_B_ZZ_Zg_ZZ_Z1 DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 0 01^q+2 0 01^1 1
+Q E $ | 01^n+m+6 1 01^p+1 1 01^1 0 01^q+3
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY ZZL n:=q+1
+APPLY DZ0 n:=p
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_ZZ_Zg_ZZ_Z1: type none, rows 10 6 1 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+3 1:p+q+4 1:1 1:0
+RULE FE_R_ZZ_Zg_ZZ_Z1 DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 0 01^q+2 0 01^1 $
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+3 1 01^p+q+4 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZZ n:=q+1
+APPLY ZL n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Zg_ZZ_ZZ_Z1: type none, rows 8 1 2 6 1 3, annihilations 1; G(s) = n+4 1:m+p+3 1:1 0:q+3
+RULE FE_B_Zg_ZZ_ZZ_Z1 DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 0 01^q+2 0 01^1 1
+Q E $ | 01^n+4 1 01^m+p+3 1 01^1 0 01^q+3
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY ZZL n:=q+1
+APPLY DZZ n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Zg_ZZ_ZZ_Z1: type none, rows 10 6 2 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+1 1:1 0:p+q+5 1:1 1:0
+RULE FE_R_Zg_ZZ_ZZ_Z1 DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 0 01^q+2 0 01^1 $
+Q E $ | 01^1 0 01^n+2 1 01^m+1 1 01^1 0 01^p+q+5 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZZ n:=q+1
+APPLY ZZL n:=p+1
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_ZZ_ZZ_ZZ_Z1: type none, rows 8 1 2 6 2 7, annihilations 1; G(s) = 1 0:n+1 1:1 0:m+p+4 1:1 0:q+3
+RULE FE_B_ZZ_ZZ_ZZ_Z1 DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 0 01^q+2 0 01^1 1
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+p+4 1 01^1 0 01^q+3
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR1 n:=0
+APPLY ZL n:=0
+APPLY ZZL n:=q+1
+APPLY DZZ n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_ZZ_ZZ_ZZ_Z1: type none, rows 10 6 2 6 3, annihilations 0; G(s) = n+m+5 1:1 0:p+q+5 1:1 1:0
+RULE FE_R_ZZ_ZZ_ZZ_Z1 DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 0 01^q+2 0 01^1 $
+Q E $ | 01^n+m+5 1 01^1 0 01^p+q+5 1 01^1 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR0 n:=0
+APPLY RB0
+APPLY DZZ n:=q+1
+APPLY ZZL n:=p+1
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Z1_Zg_Z1_Zg: type V, rows 8 1 1 1 1 3, annihilations 0; G(s) = n+4 1:1 1:p+2 1:1 1:s 0:0
+RULE FE_B_Z1_Zg_Z1_Zg DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 01^1 0 01^s+2 1
+Q E $ | 01^n+4 1 01^1 1 01^p+2 1 01^1 1 01^s 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=0
+APPLY ZR1 n:=s+1
+APPLY ZL n:=s+1
+APPLY ZL n:=0
+APPLY ZL n:=p+1
+APPLY ZL n:=0
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Z1_Zg_Z1_Zg: type R, rows 9 5 5 7, annihilations 0; G(s) = 1 0:n+2 1:1 1:p+2 1:1 1:s+2 1:0
+RULE FE_R_Z1_Zg_Z1_Zg DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 01^1 0 01^s+2 $
+Q E $ | 01^1 0 01^n+2 1 01^1 1 01^p+2 1 01^1 1 01^s+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=s+1
+APPLY RB
+APPLY DZ1 n:=s
+APPLY DZ1 n:=p
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Zg_Zg_Z1_Zg: type V, rows 8 1 1 1 1 3, annihilations 0; G(s) = n+4 1:m+2 1:p+2 1:1 1:s 0:0
+RULE FE_B_Zg_Zg_Z1_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 01^1 0 01^s+2 1
+Q E $ | 01^n+4 1 01^m+2 1 01^p+2 1 01^1 1 01^s 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=0
+APPLY ZR1 n:=s+1
+APPLY ZL n:=s+1
+APPLY ZL n:=0
+APPLY ZL n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Zg_Zg_Z1_Zg: type R, rows 9 5 4 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+2 1:p+2 1:1 1:s+2 1:0
+RULE FE_R_Zg_Zg_Z1_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 01^1 0 01^s+2 $
+Q E $ | 01^1 0 01^n+2 1 01^m+2 1 01^p+2 1 01^1 1 01^s+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=s+1
+APPLY RB
+APPLY DZ1 n:=s
+APPLY DZ0 n:=p
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_ZZ_Zg_Z1_Zg: type C0, rows 8 1 1 1 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+3 1:p+2 1:1 1:s 0:0
+RULE FE_B_ZZ_Zg_Z1_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 01^1 0 01^s+2 1
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+3 1 01^p+2 1 01^1 1 01^s 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=0
+APPLY ZR1 n:=s+1
+APPLY ZL n:=s+1
+APPLY ZL n:=0
+APPLY ZL n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_ZZ_Zg_Z1_Zg: type none, rows 9 5 4 6 3, annihilations 0; G(s) = n+m+6 1:p+2 1:1 1:s+2 1:0
+RULE FE_R_ZZ_Zg_Z1_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 01^1 0 01^s+2 $
+Q E $ | 01^n+m+6 1 01^p+2 1 01^1 1 01^s+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=s+1
+APPLY RB
+APPLY DZ1 n:=s
+APPLY DZ0 n:=p
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Zg_ZZ_Z1_Zg: type C0, rows 8 1 1 2 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+1 1:1 0:p+3 1:1 1:s 0:0
+RULE FE_B_Zg_ZZ_Z1_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 01^1 0 01^s+2 1
+Q E $ | 01^1 0 01^n+2 1 01^m+1 1 01^1 0 01^p+3 1 01^1 1 01^s 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=0
+APPLY ZR1 n:=s+1
+APPLY ZL n:=s+1
+APPLY ZL n:=0
+APPLY ZZL n:=p+1
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_Zg_ZZ_Z1_Zg: type none, rows 9 5 6 1 3, annihilations 0; G(s) = n+4 1:m+p+4 1:1 1:s+2 1:0
+RULE FE_R_Zg_ZZ_Z1_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 01^1 0 01^s+2 $
+Q E $ | 01^n+4 1 01^m+p+4 1 01^1 1 01^s+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=s+1
+APPLY RB
+APPLY DZ1 n:=s
+APPLY DZZ n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_ZZ_ZZ_Z1_Zg: type none, rows 8 1 1 2 6 3, annihilations 0; G(s) = n+m+5 1:1 0:p+3 1:1 1:s 0:0
+RULE FE_B_ZZ_ZZ_Z1_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 01^1 0 01^s+2 1
+Q E $ | 01^n+m+5 1 01^1 0 01^p+3 1 01^1 1 01^s 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=0
+APPLY ZR1 n:=s+1
+APPLY ZL n:=s+1
+APPLY ZL n:=0
+APPLY ZZL n:=p+1
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_ZZ_ZZ_Z1_Zg: type none, rows 9 5 6 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+p+5 1:1 1:s+2 1:0
+RULE FE_R_ZZ_ZZ_Z1_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 01^1 0 01^s+2 $
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+p+5 1 01^1 1 01^s+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=s+1
+APPLY RB
+APPLY DZ1 n:=s
+APPLY DZZ n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Zg_Z1_Zg_Zg: type V, rows 8 1 1 1 1 3, annihilations 0; G(s) = n+4 1:m+2 1:1 1:q+2 1:s 0:0
+RULE FE_B_Zg_Z1_Zg_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^1 0 01^q+2 0 01^s+2 1
+Q E $ | 01^n+4 1 01^m+2 1 01^1 1 01^q+2 1 01^s 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=q+1
+APPLY ZR1 n:=s+1
+APPLY ZL n:=s+1
+APPLY ZL n:=q+1
+APPLY ZL n:=0
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Zg_Z1_Zg_Zg: type R, rows 9 4 5 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+2 1:1 1:q+2 1:s+2 1:0
+RULE FE_R_Zg_Z1_Zg_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^1 0 01^q+2 0 01^s+2 $
+Q E $ | 01^1 0 01^n+2 1 01^m+2 1 01^1 1 01^q+2 1 01^s+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=q+1
+APPLY ZR0 n:=s+1
+APPLY RB
+APPLY DZ0 n:=s
+APPLY DZ1 n:=q
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_ZZ_Z1_Zg_Zg: type C0, rows 8 1 1 1 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+3 1:1 1:q+2 1:s 0:0
+RULE FE_B_ZZ_Z1_Zg_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^1 0 01^q+2 0 01^s+2 1
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+3 1 01^1 1 01^q+2 1 01^s 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=q+1
+APPLY ZR1 n:=s+1
+APPLY ZL n:=s+1
+APPLY ZL n:=q+1
+APPLY ZL n:=0
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_ZZ_Z1_Zg_Zg: type none, rows 9 4 5 6 3, annihilations 0; G(s) = n+m+6 1:1 1:q+2 1:s+2 1:0
+RULE FE_R_ZZ_Z1_Zg_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^1 0 01^q+2 0 01^s+2 $
+Q E $ | 01^n+m+6 1 01^1 1 01^q+2 1 01^s+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=q+1
+APPLY ZR0 n:=s+1
+APPLY RB
+APPLY DZ0 n:=s
+APPLY DZ1 n:=q
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Z1_Zg_Zg_Zg: type V, rows 8 1 1 1 1 3, annihilations 0; G(s) = n+4 1:1 1:p+2 1:q+2 1:s 0:0
+RULE FE_B_Z1_Zg_Zg_Zg DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 01^q+2 0 01^s+2 1
+Q E $ | 01^n+4 1 01^1 1 01^p+2 1 01^q+2 1 01^s 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR1 n:=s+1
+APPLY ZL n:=s+1
+APPLY ZL n:=q+1
+APPLY ZL n:=p+1
+APPLY ZL n:=0
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Z1_Zg_Zg_Zg: type R, rows 9 4 4 5 7, annihilations 0; G(s) = 1 0:n+2 1:1 1:p+2 1:q+2 1:s+2 1:0
+RULE FE_R_Z1_Zg_Zg_Zg DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 01^q+2 0 01^s+2 $
+Q E $ | 01^1 0 01^n+2 1 01^1 1 01^p+2 1 01^q+2 1 01^s+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR0 n:=s+1
+APPLY RB
+APPLY DZ0 n:=s
+APPLY DZ0 n:=q
+APPLY DZ1 n:=p
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Zg_Zg_Zg_Zg: type V, rows 8 1 1 1 1 3, annihilations 0; G(s) = n+4 1:m+2 1:p+2 1:q+2 1:s 0:0
+RULE FE_B_Zg_Zg_Zg_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 01^q+2 0 01^s+2 1
+Q E $ | 01^n+4 1 01^m+2 1 01^p+2 1 01^q+2 1 01^s 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR1 n:=s+1
+APPLY ZL n:=s+1
+APPLY ZL n:=q+1
+APPLY ZL n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Zg_Zg_Zg_Zg: type R, rows 9 4 4 4 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+2 1:p+2 1:q+2 1:s+2 1:0
+RULE FE_R_Zg_Zg_Zg_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 01^q+2 0 01^s+2 $
+Q E $ | 01^1 0 01^n+2 1 01^m+2 1 01^p+2 1 01^q+2 1 01^s+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR0 n:=s+1
+APPLY RB
+APPLY DZ0 n:=s
+APPLY DZ0 n:=q
+APPLY DZ0 n:=p
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_ZZ_Zg_Zg_Zg: type C0, rows 8 1 1 1 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+3 1:p+2 1:q+2 1:s 0:0
+RULE FE_B_ZZ_Zg_Zg_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 01^q+2 0 01^s+2 1
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+3 1 01^p+2 1 01^q+2 1 01^s 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR1 n:=s+1
+APPLY ZL n:=s+1
+APPLY ZL n:=q+1
+APPLY ZL n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_ZZ_Zg_Zg_Zg: type none, rows 9 4 4 4 6 3, annihilations 0; G(s) = n+m+6 1:p+2 1:q+2 1:s+2 1:0
+RULE FE_R_ZZ_Zg_Zg_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 01^q+2 0 01^s+2 $
+Q E $ | 01^n+m+6 1 01^p+2 1 01^q+2 1 01^s+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR0 n:=s+1
+APPLY RB
+APPLY DZ0 n:=s
+APPLY DZ0 n:=q
+APPLY DZ0 n:=p
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Zg_ZZ_Zg_Zg: type C0, rows 8 1 1 2 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+1 1:1 0:p+3 1:q+2 1:s 0:0
+RULE FE_B_Zg_ZZ_Zg_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 01^q+2 0 01^s+2 1
+Q E $ | 01^1 0 01^n+2 1 01^m+1 1 01^1 0 01^p+3 1 01^q+2 1 01^s 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR1 n:=s+1
+APPLY ZL n:=s+1
+APPLY ZL n:=q+1
+APPLY ZZL n:=p+1
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_Zg_ZZ_Zg_Zg: type none, rows 9 4 4 6 1 3, annihilations 0; G(s) = n+4 1:m+p+4 1:q+2 1:s+2 1:0
+RULE FE_R_Zg_ZZ_Zg_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 01^q+2 0 01^s+2 $
+Q E $ | 01^n+4 1 01^m+p+4 1 01^q+2 1 01^s+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR0 n:=s+1
+APPLY RB
+APPLY DZ0 n:=s
+APPLY DZ0 n:=q
+APPLY DZZ n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_ZZ_ZZ_Zg_Zg: type none, rows 8 1 1 2 6 3, annihilations 0; G(s) = n+m+5 1:1 0:p+3 1:q+2 1:s 0:0
+RULE FE_B_ZZ_ZZ_Zg_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 01^q+2 0 01^s+2 1
+Q E $ | 01^n+m+5 1 01^1 0 01^p+3 1 01^q+2 1 01^s 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR1 n:=s+1
+APPLY ZL n:=s+1
+APPLY ZL n:=q+1
+APPLY ZZL n:=p+1
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_ZZ_ZZ_Zg_Zg: type none, rows 9 4 4 6 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+p+5 1:q+2 1:s+2 1:0
+RULE FE_R_ZZ_ZZ_Zg_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 01^q+2 0 01^s+2 $
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+p+5 1 01^q+2 1 01^s+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZR0 n:=s+1
+APPLY RB
+APPLY DZ0 n:=s
+APPLY DZ0 n:=q
+APPLY DZZ n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Z1_Zg_ZZ_Zg: type C0, rows 8 1 2 5 7, annihilations 0; G(s) = 1 0:n+2 1:1 1:p+1 1:1 0:q+3 1:s 0:0
+RULE FE_B_Z1_Zg_ZZ_Zg DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 0 01^q+2 0 01^s+2 1
+Q E $ | 01^1 0 01^n+2 1 01^1 1 01^p+1 1 01^1 0 01^q+3 1 01^s 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR1 n:=s+1
+APPLY ZL n:=s+1
+APPLY ZZL n:=q+1
+APPLY DZ1 n:=p
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_Z1_Zg_ZZ_Zg: type none, rows 9 4 6 1 1 3, annihilations 0; G(s) = n+4 1:1 1:p+q+4 1:s+2 1:0
+RULE FE_R_Z1_Zg_ZZ_Zg DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 0 01^q+2 0 01^s+2 $
+Q E $ | 01^n+4 1 01^1 1 01^p+q+4 1 01^s+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR0 n:=s+1
+APPLY RB
+APPLY DZ0 n:=s
+APPLY DZZ n:=q+1
+APPLY ZL n:=p+1
+APPLY ZL n:=0
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Zg_Zg_ZZ_Zg: type C0, rows 8 1 2 4 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+2 1:p+1 1:1 0:q+3 1:s 0:0
+RULE FE_B_Zg_Zg_ZZ_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 0 01^q+2 0 01^s+2 1
+Q E $ | 01^1 0 01^n+2 1 01^m+2 1 01^p+1 1 01^1 0 01^q+3 1 01^s 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR1 n:=s+1
+APPLY ZL n:=s+1
+APPLY ZZL n:=q+1
+APPLY DZ0 n:=p
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_Zg_Zg_ZZ_Zg: type none, rows 9 4 6 1 1 3, annihilations 0; G(s) = n+4 1:m+2 1:p+q+4 1:s+2 1:0
+RULE FE_R_Zg_Zg_ZZ_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 0 01^q+2 0 01^s+2 $
+Q E $ | 01^n+4 1 01^m+2 1 01^p+q+4 1 01^s+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR0 n:=s+1
+APPLY RB
+APPLY DZ0 n:=s
+APPLY DZZ n:=q+1
+APPLY ZL n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_ZZ_Zg_ZZ_Zg: type none, rows 8 1 2 4 6 3, annihilations 0; G(s) = n+m+6 1:p+1 1:1 0:q+3 1:s 0:0
+RULE FE_B_ZZ_Zg_ZZ_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 0 01^q+2 0 01^s+2 1
+Q E $ | 01^n+m+6 1 01^p+1 1 01^1 0 01^q+3 1 01^s 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR1 n:=s+1
+APPLY ZL n:=s+1
+APPLY ZZL n:=q+1
+APPLY DZ0 n:=p
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_ZZ_Zg_ZZ_Zg: type none, rows 9 4 6 1 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+3 1:p+q+4 1:s+2 1:0
+RULE FE_R_ZZ_Zg_ZZ_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 0 01^q+2 0 01^s+2 $
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+3 1 01^p+q+4 1 01^s+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR0 n:=s+1
+APPLY RB
+APPLY DZ0 n:=s
+APPLY DZZ n:=q+1
+APPLY ZL n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Zg_ZZ_ZZ_Zg: type none, rows 8 1 2 6 1 3, annihilations 0; G(s) = n+4 1:m+p+3 1:1 0:q+3 1:s 0:0
+RULE FE_B_Zg_ZZ_ZZ_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 0 01^q+2 0 01^s+2 1
+Q E $ | 01^n+4 1 01^m+p+3 1 01^1 0 01^q+3 1 01^s 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR1 n:=s+1
+APPLY ZL n:=s+1
+APPLY ZZL n:=q+1
+APPLY DZZ n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Zg_ZZ_ZZ_Zg: type none, rows 9 4 6 2 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+1 1:1 0:p+q+5 1:s+2 1:0
+RULE FE_R_Zg_ZZ_ZZ_Zg DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 0 01^q+2 0 01^s+2 $
+Q E $ | 01^1 0 01^n+2 1 01^m+1 1 01^1 0 01^p+q+5 1 01^s+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR0 n:=s+1
+APPLY RB
+APPLY DZ0 n:=s
+APPLY DZZ n:=q+1
+APPLY ZZL n:=p+1
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_ZZ_ZZ_ZZ_Zg: type none, rows 8 1 2 6 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+p+4 1:1 0:q+3 1:s 0:0
+RULE FE_B_ZZ_ZZ_ZZ_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 0 01^q+2 0 01^s+2 1
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+p+4 1 01^1 0 01^q+3 1 01^s 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR1 n:=s+1
+APPLY ZL n:=s+1
+APPLY ZZL n:=q+1
+APPLY DZZ n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_ZZ_ZZ_ZZ_Zg: type none, rows 9 4 6 2 6 3, annihilations 0; G(s) = n+m+5 1:1 0:p+q+5 1:s+2 1:0
+RULE FE_R_ZZ_ZZ_ZZ_Zg DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 0 01^q+2 0 01^s+2 $
+Q E $ | 01^n+m+5 1 01^1 0 01^p+q+5 1 01^s+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZR0 n:=s+1
+APPLY RB
+APPLY DZ0 n:=s
+APPLY DZZ n:=q+1
+APPLY ZZL n:=p+1
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Zg_Z1_Zg_ZZ: type C0, rows 8 2 5 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+2 1:1 1:q+1 1:1 0:s+1 0:0
+RULE FE_B_Zg_Z1_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^1 0 01^q+2 0 0 01^s+2 1
+Q E $ | 01^1 0 01^n+2 1 01^m+2 1 01^1 1 01^q+1 1 01^1 0 01^s+1 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=q+1
+APPLY ZZR1 n:=s+1
+APPLY ZZL n:=s+1
+APPLY DZ1 n:=q
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_Zg_Z1_Zg_ZZ: type none, rows 9 6 1 1 1 3, annihilations 0; G(s) = n+4 1:m+2 1:1 1:q+s+4 1:0
+RULE FE_R_Zg_Z1_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^1 0 01^q+2 0 0 01^s+2 $
+Q E $ | 01^n+4 1 01^m+2 1 01^1 1 01^q+s+4 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=q+1
+APPLY ZZR0 n:=s+1
+APPLY RB
+APPLY DZZ n:=s+1
+APPLY ZL n:=q+1
+APPLY ZL n:=0
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_ZZ_Z1_Zg_ZZ: type none, rows 8 2 5 6 3, annihilations 0; G(s) = n+m+6 1:1 1:q+1 1:1 0:s+1 0:0
+RULE FE_B_ZZ_Z1_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^1 0 01^q+2 0 0 01^s+2 1
+Q E $ | 01^n+m+6 1 01^1 1 01^q+1 1 01^1 0 01^s+1 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=q+1
+APPLY ZZR1 n:=s+1
+APPLY ZZL n:=s+1
+APPLY DZ1 n:=q
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_ZZ_Z1_Zg_ZZ: type none, rows 9 6 1 1 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+3 1:1 1:q+s+4 1:0
+RULE FE_R_ZZ_Z1_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^1 0 01^q+2 0 0 01^s+2 $
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+3 1 01^1 1 01^q+s+4 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=q+1
+APPLY ZZR0 n:=s+1
+APPLY RB
+APPLY DZZ n:=s+1
+APPLY ZL n:=q+1
+APPLY ZL n:=0
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Z1_Zg_Zg_ZZ: type C0, rows 8 2 4 5 7, annihilations 0; G(s) = 1 0:n+2 1:1 1:p+2 1:q+1 1:1 0:s+1 0:0
+RULE FE_B_Z1_Zg_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 01^q+2 0 0 01^s+2 1
+Q E $ | 01^1 0 01^n+2 1 01^1 1 01^p+2 1 01^q+1 1 01^1 0 01^s+1 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZZR1 n:=s+1
+APPLY ZZL n:=s+1
+APPLY DZ0 n:=q
+APPLY DZ1 n:=p
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_Z1_Zg_Zg_ZZ: type none, rows 9 6 1 1 1 3, annihilations 0; G(s) = n+4 1:1 1:p+2 1:q+s+4 1:0
+RULE FE_R_Z1_Zg_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 01^q+2 0 0 01^s+2 $
+Q E $ | 01^n+4 1 01^1 1 01^p+2 1 01^q+s+4 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZZR0 n:=s+1
+APPLY RB
+APPLY DZZ n:=s+1
+APPLY ZL n:=q+1
+APPLY ZL n:=p+1
+APPLY ZL n:=0
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Zg_Zg_Zg_ZZ: type C0, rows 8 2 4 4 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+2 1:p+2 1:q+1 1:1 0:s+1 0:0
+RULE FE_B_Zg_Zg_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 01^q+2 0 0 01^s+2 1
+Q E $ | 01^1 0 01^n+2 1 01^m+2 1 01^p+2 1 01^q+1 1 01^1 0 01^s+1 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZZR1 n:=s+1
+APPLY ZZL n:=s+1
+APPLY DZ0 n:=q
+APPLY DZ0 n:=p
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_Zg_Zg_Zg_ZZ: type none, rows 9 6 1 1 1 3, annihilations 0; G(s) = n+4 1:m+2 1:p+2 1:q+s+4 1:0
+RULE FE_R_Zg_Zg_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 01^q+2 0 0 01^s+2 $
+Q E $ | 01^n+4 1 01^m+2 1 01^p+2 1 01^q+s+4 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZZR0 n:=s+1
+APPLY RB
+APPLY DZZ n:=s+1
+APPLY ZL n:=q+1
+APPLY ZL n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_ZZ_Zg_Zg_ZZ: type none, rows 8 2 4 4 6 3, annihilations 0; G(s) = n+m+6 1:p+2 1:q+1 1:1 0:s+1 0:0
+RULE FE_B_ZZ_Zg_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 01^q+2 0 0 01^s+2 1
+Q E $ | 01^n+m+6 1 01^p+2 1 01^q+1 1 01^1 0 01^s+1 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZZR1 n:=s+1
+APPLY ZZL n:=s+1
+APPLY DZ0 n:=q
+APPLY DZ0 n:=p
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_ZZ_Zg_Zg_ZZ: type none, rows 9 6 1 1 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+3 1:p+2 1:q+s+4 1:0
+RULE FE_R_ZZ_Zg_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 01^q+2 0 0 01^s+2 $
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+3 1 01^p+2 1 01^q+s+4 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZZR0 n:=s+1
+APPLY RB
+APPLY DZZ n:=s+1
+APPLY ZL n:=q+1
+APPLY ZL n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Zg_ZZ_Zg_ZZ: type none, rows 8 2 4 6 1 3, annihilations 0; G(s) = n+4 1:m+p+4 1:q+1 1:1 0:s+1 0:0
+RULE FE_B_Zg_ZZ_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 01^q+2 0 0 01^s+2 1
+Q E $ | 01^n+4 1 01^m+p+4 1 01^q+1 1 01^1 0 01^s+1 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZZR1 n:=s+1
+APPLY ZZL n:=s+1
+APPLY DZ0 n:=q
+APPLY DZZ n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Zg_ZZ_Zg_ZZ: type none, rows 9 6 1 2 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+1 1:1 0:p+3 1:q+s+4 1:0
+RULE FE_R_Zg_ZZ_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 01^q+2 0 0 01^s+2 $
+Q E $ | 01^1 0 01^n+2 1 01^m+1 1 01^1 0 01^p+3 1 01^q+s+4 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZZR0 n:=s+1
+APPLY RB
+APPLY DZZ n:=s+1
+APPLY ZL n:=q+1
+APPLY ZZL n:=p+1
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_ZZ_ZZ_Zg_ZZ: type none, rows 8 2 4 6 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+p+5 1:q+1 1:1 0:s+1 0:0
+RULE FE_B_ZZ_ZZ_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 01^q+2 0 0 01^s+2 1
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+p+5 1 01^q+1 1 01^1 0 01^s+1 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZZR1 n:=s+1
+APPLY ZZL n:=s+1
+APPLY DZ0 n:=q
+APPLY DZZ n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_ZZ_ZZ_Zg_ZZ: type none, rows 9 6 1 2 6 3, annihilations 0; G(s) = n+m+5 1:1 0:p+3 1:q+s+4 1:0
+RULE FE_R_ZZ_ZZ_Zg_ZZ DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 01^q+2 0 0 01^s+2 $
+Q E $ | 01^n+m+5 1 01^1 0 01^p+3 1 01^q+s+4 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZR0 n:=q+1
+APPLY ZZR0 n:=s+1
+APPLY RB
+APPLY DZZ n:=s+1
+APPLY ZL n:=q+1
+APPLY ZZL n:=p+1
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Z1_Zg_ZZ_ZZ: type none, rows 8 2 6 1 1 3, annihilations 0; G(s) = n+4 1:1 1:p+q+3 1:1 0:s+1 0:0
+RULE FE_B_Z1_Zg_ZZ_ZZ DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 0 01^q+2 0 0 01^s+2 1
+Q E $ | 01^n+4 1 01^1 1 01^p+q+3 1 01^1 0 01^s+1 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZZR1 n:=s+1
+APPLY ZZL n:=s+1
+APPLY DZZ n:=q+1
+APPLY ZL n:=p+1
+APPLY ZL n:=0
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Z1_Zg_ZZ_ZZ: type none, rows 9 6 2 5 7, annihilations 0; G(s) = 1 0:n+2 1:1 1:p+1 1:1 0:q+s+5 1:0
+RULE FE_R_Z1_Zg_ZZ_ZZ DIRECT
+P E $ | 01^n+1 0 01^1 0 01^p+2 0 0 01^q+2 0 0 01^s+2 $
+Q E $ | 01^1 0 01^n+2 1 01^1 1 01^p+1 1 01^1 0 01^q+s+5 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=0
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZZR0 n:=s+1
+APPLY RB
+APPLY DZZ n:=s+1
+APPLY ZZL n:=q+1
+APPLY DZ1 n:=p
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_Zg_Zg_ZZ_ZZ: type none, rows 8 2 6 1 1 3, annihilations 0; G(s) = n+4 1:m+2 1:p+q+3 1:1 0:s+1 0:0
+RULE FE_B_Zg_Zg_ZZ_ZZ DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 0 01^q+2 0 0 01^s+2 1
+Q E $ | 01^n+4 1 01^m+2 1 01^p+q+3 1 01^1 0 01^s+1 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZZR1 n:=s+1
+APPLY ZZL n:=s+1
+APPLY DZZ n:=q+1
+APPLY ZL n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_Zg_Zg_ZZ_ZZ: type none, rows 9 6 2 4 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+2 1:p+1 1:1 0:q+s+5 1:0
+RULE FE_R_Zg_Zg_ZZ_ZZ DIRECT
+P E $ | 01^n+1 0 01^m+2 0 01^p+2 0 0 01^q+2 0 0 01^s+2 $
+Q E $ | 01^1 0 01^n+2 1 01^m+2 1 01^p+1 1 01^1 0 01^q+s+5 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZZR0 n:=s+1
+APPLY RB
+APPLY DZZ n:=s+1
+APPLY ZZL n:=q+1
+APPLY DZ0 n:=p
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_B_ZZ_Zg_ZZ_ZZ: type none, rows 8 2 6 1 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+3 1:p+q+3 1:1 0:s+1 0:0
+RULE FE_B_ZZ_Zg_ZZ_ZZ DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 0 01^q+2 0 0 01^s+2 1
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+3 1 01^p+q+3 1 01^1 0 01^s+1 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZZR1 n:=s+1
+APPLY ZZL n:=s+1
+APPLY DZZ n:=q+1
+APPLY ZL n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_ZZ_Zg_ZZ_ZZ: type none, rows 9 6 2 4 6 3, annihilations 0; G(s) = n+m+6 1:p+1 1:1 0:q+s+5 1:0
+RULE FE_R_ZZ_Zg_ZZ_ZZ DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 01^p+2 0 0 01^q+2 0 0 01^s+2 $
+Q E $ | 01^n+m+6 1 01^p+1 1 01^1 0 01^q+s+5 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZZR0 n:=s+1
+APPLY RB
+APPLY DZZ n:=s+1
+APPLY ZZL n:=q+1
+APPLY DZ0 n:=p
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_Zg_ZZ_ZZ_ZZ: type none, rows 8 2 6 2 4 7, annihilations 0; G(s) = 1 0:n+2 1:m+1 1:1 0:p+q+4 1:1 0:s+1 0:0
+RULE FE_B_Zg_ZZ_ZZ_ZZ DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 0 01^q+2 0 0 01^s+2 1
+Q E $ | 01^1 0 01^n+2 1 01^m+1 1 01^1 0 01^p+q+4 1 01^1 0 01^s+1 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZZR1 n:=s+1
+APPLY ZZL n:=s+1
+APPLY DZZ n:=q+1
+APPLY ZZL n:=p+1
+APPLY DZ0 n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# FE_R_Zg_ZZ_ZZ_ZZ: type none, rows 9 6 2 6 1 3, annihilations 0; G(s) = n+4 1:m+p+3 1:1 0:q+s+5 1:0
+RULE FE_R_Zg_ZZ_ZZ_ZZ DIRECT
+P E $ | 01^n+1 0 01^m+2 0 0 01^p+2 0 0 01^q+2 0 0 01^s+2 $
+Q E $ | 01^n+4 1 01^m+p+3 1 01^1 0 01^q+s+5 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZZR0 n:=s+1
+APPLY RB
+APPLY DZZ n:=s+1
+APPLY ZZL n:=q+1
+APPLY DZZ n:=p+1
+APPLY ZL n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_B_ZZ_ZZ_ZZ_ZZ: type none, rows 8 2 6 2 6 3, annihilations 0; G(s) = n+m+5 1:1 0:p+q+4 1:1 0:s+1 0:0
+RULE FE_B_ZZ_ZZ_ZZ_ZZ DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 0 01^q+2 0 0 01^s+2 1
+Q E $ | 01^n+m+5 1 01^1 0 01^p+q+4 1 01^1 0 01^s+1 0
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZZR1 n:=s+1
+APPLY ZZL n:=s+1
+APPLY DZZ n:=q+1
+APPLY ZZL n:=p+1
+APPLY DZZ n:=m+1
+APPLY SL n:=n+1
+APPLY LEND
+END
+# FE_R_ZZ_ZZ_ZZ_ZZ: type none, rows 9 6 2 6 2 7, annihilations 0; G(s) = 1 0:n+1 1:1 0:m+p+4 1:1 0:q+s+5 1:0
+RULE FE_R_ZZ_ZZ_ZZ_ZZ DIRECT
+P E $ | 01^n+1 0 0 01^m+2 0 0 01^p+2 0 0 01^q+2 0 0 01^s+2 $
+Q E $ | 01^1 0 01^n+1 1 01^1 0 01^m+p+4 1 01^1 0 01^q+s+5 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY ZZR0 n:=p+1
+APPLY ZZR0 n:=q+1
+APPLY ZZR0 n:=s+1
+APPLY RB
+APPLY DZZ n:=s+1
+APPLY ZZL n:=q+1
+APPLY DZZ n:=p+1
+APPLY ZZL n:=m+1
+APPLY DLC n:=n
+APPLY DLEND
+END
