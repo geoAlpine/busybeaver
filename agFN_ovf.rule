@@ -1,0 +1,180 @@
+# agFN_ovf.rule (agent FN, 2026-12-31): the 19 M06 rules of agEL_m06.rule (verbatim) + the boundary events of C overflows,
+# the left-end CAS that ends a d=0 overflow ("gen"), and the configuration that would give an l=-2 entry of an open k=2 window.
+# Every new rule is proved by APPLY of M06 rules only.  Unmodified rule_check -> RULES OK.  See AGFN_2026-12-31.md.
+SPEC 1RB0LD_1LC1RE_1LF0RA_1LA1LD_1RC0RE_---1LC
+# INIT: blank tape to the first event (E at cell 1, cells -1,0 = 1 1).
+RULE INIT DIRECT
+P A $ | $
+Q E $ 1 1 | $
+STEP 7
+END
+# ER: E erases a run of ones (lemma, used inside rules).
+RULE ER INDUCTION n
+P E | 1^n 0
+Q E 0^n | 0
+BASE
+INDSTEP
+STEP 1
+APPLY ER
+END
+# DR: D sweeps left over a maximal run of n+1 ones and stops on the 0 left of it.
+RULE DR INDUCTION n
+P D 0 1^n | 1
+Q D | 0 1^n 1
+BASE
+STEP 1
+INDSTEP
+STEP 1
+APPLY DR
+END
+# ZIG0 / ZIG1: D on 0 with a 1 on its left: D0 then A1; the 0 moves one cell right.
+RULE ZIG0 DIRECT
+P D 0 1 | 0
+Q D | 0 0 1
+STEP 2
+END
+RULE ZIG1 DIRECT
+P D 1 1 | 0
+Q D | 1 0 1
+STEP 2
+END
+# TURN: D on 0 with a 0 on its left: D0 A0 B1, then E erases the run on the right.
+RULE TURN DIRECT
+P D 0 | 0 1^n 0
+Q E 1 1 0^n | 0
+STEP 3
+APPLY ER n:=n
+END
+# CAS: the cascade round 0101 -> 1011, then E erases the rest of the run (= agEF_tok EL0 for n even, OL0 for n odd).
+RULE CAS DIRECT
+P E | 0 1 0 1 1^n 0
+Q E 1 0 1 1 0^n | 0
+STEP 4
+APPLY ER n:=n
+END
+# BNC: the bounce round 0100 -> 1110, E stays on the right phase.
+RULE BNC DIRECT
+P E | 0 1 0 0
+Q E 1 1 1 | 0
+STEP 9
+END
+# END rules: the round 011 -> 010 turns left (D one cell left of the round). The four right sides w after the 011 are the
+# four cases where c(e+3..e+6) is NOT 0 1 ? 0, i.e. the E0 at e is not an (H') violation.  a = the cell left of e.
+RULE END0A DIRECT
+P E 0 | 0 1 1 1
+Q D | 0 0 1 0 1
+STEP 5
+END
+RULE END1A DIRECT
+P E 1 | 0 1 1 1
+Q D | 1 0 1 0 1
+STEP 5
+END
+RULE END0B DIRECT
+P E 0 | 0 1 1 0 0
+Q D | 0 0 1 0 0 0
+STEP 5
+END
+RULE END1B DIRECT
+P E 1 | 0 1 1 0 0
+Q D | 1 0 1 0 0 0
+STEP 5
+END
+RULE END0C DIRECT
+P E 0 | 0 1 1 0 1 0 1
+Q D | 0 0 1 0 0 1 0 1
+STEP 5
+END
+RULE END1C DIRECT
+P E 1 | 0 1 1 0 1 0 1
+Q D | 1 0 1 0 0 1 0 1
+STEP 5
+END
+RULE END0D DIRECT
+P E 0 | 0 1 1 0 1 1 1
+Q D | 0 0 1 0 0 1 1 1
+STEP 5
+END
+RULE END1D DIRECT
+P E 1 | 0 1 1 0 1 1 1
+Q D | 1 0 1 0 0 1 1 1
+STEP 5
+END
+# CL: the C0/F1 chain over 1 1 (01)^m 0, ending with C1 A1 (lemma).
+RULE CL INDUCTION m
+P C 1 1 01^m | 0 1
+Q D | 0 0 1^2m+2
+BASE
+STEP 4
+INDSTEP
+STEP 2
+APPLY CL
+END
+# CH0 / CH1: the round 00 (E0 C0 F1) and the chain to its C1 stop.
+RULE CH0 DIRECT
+P E 1 | 0 0
+Q D | 0 0 1
+STEP 5
+END
+RULE CH1 DIRECT
+P E 1 1 01^m 0 | 0 0
+Q D | 0 0 1^2m+3
+STEP 3
+APPLY CL m:=m
+END
+# OVT0: C overflow, d = m+1 digits all 11, cells b-2d-2, b-2d-1 = 0 0 (no left extension, no ZIG): D sweeps C and TURNs;
+# E erases C and lands on b (core start, c(b) = 0 = the first cell of tau_1).  C becomes 0 with a new top digit 11.
+RULE OVT0 DIRECT
+P D 0 0 1 11^m | 1 0
+Q E 1 1 00^m 0 0 | 0
+APPLY DR n:=2m+1
+APPLY TURN n:=2m+2
+END
+# OVT1: as OVT0 but c(b-2d-1) = 1, c(b-2d-2) = 0, c(b-2d-3) = 0: TURN at b-2d-2, E lands on b.
+RULE OVT1 DIRECT
+P D 0 0 11^m 1 1 | 1 0
+Q E 1 1 00^m 0 0 0 | 0
+APPLY DR n:=2m+2
+APPLY TURN n:=2m+3
+END
+# OVZ0 / OVZ1: as OVT1 but c(b-2d-3) = 1 (a = c(b-2d-4)): ZIG; afterwards [b-2d-2, b-1] is a run of 2d+2 ones and c(b-2d-3) = 0.
+RULE OVZ0 DIRECT
+P D 0 1 0 11^m 1 1 | 1 0
+Q D | 0 0 1 11^m 1 1 1 0
+APPLY DR n:=2m+2
+APPLY ZIG0
+END
+RULE OVZ1 DIRECT
+P D 1 1 0 11^m 1 1 | 1 0
+Q D | 1 0 1 11^m 1 1 1 0
+APPLY DR n:=2m+2
+APPLY ZIG1
+END
+# GEN1: the left-end CAS of a d=0 overflow ending in "gen": E at b-2 with c(b-2..b-1) = 0 1 and tau_1 = G(1) = 0 1^{2m+3}:
+# CAS n = 2m+2, E lands on u_2 = b + 2m + 4 (the next token boundary).
+RULE GEN1 DIRECT
+P E | 0 1 0 1 1 1 11^m 0
+Q E 1 0 1 1 0 0 00^m | 0
+APPLY CAS n:=2m+2
+END
+# GEN0: the same with tau_1 = G(0) = 0 1 0 1^{2m+1}: CAS n = 0, E lands on b+2; the rest 0 1^{2m+1} of tau_1 is G(1) of width 2m+2
+# (m >= 1), or the width-2 piece 0 1 (m = 0) which merges with tau_2.
+RULE GEN0 DIRECT
+P E | 0 1 0 1 0 1 11^m 0
+Q E 1 0 1 1 | 0 1 11^m 0
+APPLY CAS n:=0
+END
+# K2BADM: the only way found in which an open k=2 window at z (cells z..z+3 = 0 1 0 0) can be entered at l = -2 after a
+# d = 0 overflow: GEN0 with m = 0 at b-2 (c(b-2..b-1) = 0 1) when the whole word is (0 1 0 1)^j (j G(0) tokens of width 4).
+# The E-phase is a chain of CAS(0) on the grid shifted by 2; its last CAS is at z-2 = x_p - 2 (the l = -2 entry) and lands
+# on z+2, where CH0 follows (AGFH R2W1/R2W2).  Here m counts the width-4 tokens.
+RULE K2BADM INDUCTION m
+P E | 0 1 0101^m 0 1 0 0
+Q D 1011^m 1 0 1 | 0 0 1
+BASE
+APPLY CAS n:=0
+APPLY CH0
+INDSTEP
+APPLY CAS n:=0
+APPLY K2BADM
+END
