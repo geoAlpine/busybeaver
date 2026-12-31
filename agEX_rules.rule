@@ -1,0 +1,229 @@
+# agEX_rules.rule (agent EX, 2026-12-31): #13 distilled to the rule machine Ms and the gap counter G (AGEX_2026-12-31.md).
+# All rules start and end with the head in state E.  Head = first cell after '|'.  Unmodified rule_check -> RULES OK.
+# Part 1 = the rules Ms applies (INIT .. RB0).  Part 2 = lemmas and whole-visit rules of G, for every value of the gaps.
+SPEC 1RB0RE_0RC1RE_1RD1LE_0LE---_1RA1LF_1RF0LC
+# ---------------- Part 1: the rules of Ms ----------------
+# INIT: blank tape to the first E record (E on the leftmost cell, reading 0).
+RULE INIT DIRECT
+P A $ | $
+Q E $ | 0 1 0 1 $
+STEP 12
+END
+# SR0 / SR1: the rightward sweep E0 A1 over (01)^n, stopping at 0 / 1.
+RULE SR0 INDUCTION n
+P E | 01^n 0
+Q E 10^n | 0
+BASE
+INDSTEP
+STEP 2
+APPLY SR0
+END
+RULE SR1 INDUCTION n
+P E | 01^n 1
+Q E 10^n | 1
+BASE
+INDSTEP
+STEP 2
+APPLY SR1
+END
+# SL: the leftward sweep E1 F0 F1 C1 (L1) over (10)^n.
+RULE SL INDUCTION n
+P E 10^n | 1
+Q E | 1 10^n
+BASE
+INDSTEP
+STEP 4
+APPLY SL
+END
+# DL: the leftward sweep E1 F1 C0 D0 (L2b) over (01)^n.
+RULE DL INDUCTION n
+P E 01^n | 1
+Q E | 1 01^n
+BASE
+INDSTEP
+STEP 4
+APPLY DL
+END
+# ZR: a 0-defect followed by a pair: E0 A0 B1 (R2), then the sweep.
+RULE ZR0 DIRECT
+P E | 0 0 1 01^n 0
+Q E 1 1 1 10^n | 0
+STEP 3
+APPLY SR0 n:=n
+END
+RULE ZR1 DIRECT
+P E | 0 0 1 01^n 1
+Q E 1 1 1 10^n | 1
+STEP 3
+APPLY SR1 n:=n
+END
+# ZZR: two adjacent 0-defects followed by a pair: E0 A0 B0 C1 (R3), E0 A1 (R1), then the sweep.
+RULE ZZR0 DIRECT
+P E | 0 0 0 1 01^n 0
+Q E 1 1 1 0 10^n | 0
+STEP 6
+APPLY SR0 n:=n
+END
+RULE ZZR1 DIRECT
+P E | 0 0 0 1 01^n 1
+Q E 1 1 1 0 10^n | 1
+STEP 6
+APPLY SR1 n:=n
+END
+# ZL0: E1 F1 C1 (L2a) onto a 1.
+RULE ZL0 DIRECT
+P E 1 1 1 | 1
+Q E | 1 1 0 1
+STEP 3
+END
+# ZG: L2a onto a 0, then R1 R1 L1 L1 (the zigzag that turns SL mode into DL mode at a 00-pair).
+RULE ZG DIRECT
+P E 0 1 1 | 1 1
+Q E | 1 1 0 1 0
+STEP 15
+END
+# LEND / DLEND: the left end of a visit in SL / DL mode; the result is the next E record.
+RULE LEND DIRECT
+P E $ | 1
+Q E $ | 0 1 0
+STEP 4
+END
+RULE DLEND DIRECT
+P E $ 1 | 1
+Q E $ | 0 1 0 0 1
+STEP 8
+END
+# RB / RB0: the right end of the tape (E reads the blank), then back left.
+RULE RB DIRECT
+P E 1 0 | $
+Q E 1 | 1 0 1 1 0 $
+STEP 13
+END
+RULE RB0 DIRECT
+P E 0 1 1 1 | $
+Q E | 1 0 1 1 0 1 1 0 $
+STEP 16
+END
+# ---------------- Part 2: lemmas and whole visits (checks of G's formulas, all gaps symbolic) ----------------
+RULE DLC INDUCTION n
+P E 10^n 1 | 1
+Q E 1 | 1 01^n
+BASE
+INDSTEP
+STEP 4
+APPLY DLC
+END
+RULE ZL DIRECT
+P E 1 1 1 10^n | 1
+Q E | 1 1 0 1 10^n
+APPLY SL n:=n
+APPLY ZL0
+END
+RULE ZZL DIRECT
+P E 0 1 1 1 0 10^n | 1
+Q E | 1 1 0 1 0 0 10^n
+APPLY SL n:=n+1
+APPLY ZG
+END
+RULE ZD DIRECT
+P E 0 1 1 1 1 | 1
+Q E | 1 0 1 1 0 1
+APPLY ZL0
+APPLY DL n:=1
+END
+# V, lowest 1-bit j=1:  k0 d1=1  ->  k0+1, d1=0
+RULE V1 DIRECT
+P E $ | 01^n 1
+Q E $ | 01^n+1 0
+APPLY SR1 n:=n
+APPLY SL n:=n
+APPLY LEND
+END
+# V, j=2:  bits 0 1 -> 1 0, k0+3, gap k1-2
+RULE V2 DIRECT
+P E $ | 01^n 0 0 1 01^m+1 1
+Q E $ | 01^n+3 1 01^m 0
+APPLY SR0 n:=n
+APPLY ZR1 n:=m+1
+APPLY ZL n:=m+1
+APPLY SL n:=n
+APPLY LEND
+END
+# V, j=3:  bits 0 0 1 -> 1 1 0, gap k2-2
+RULE V3 DIRECT
+P E $ | 01^n 0 0 1 01^p 0 0 1 01^m+1 1
+Q E $ | 01^n+3 1 01^p+1 1 01^m 0
+APPLY SR0 n:=n
+APPLY ZR0 n:=p
+APPLY ZR1 n:=m+1
+APPLY ZL n:=m+1
+APPLY ZL n:=p
+APPLY SL n:=n
+APPLY LEND
+END
+# annihilation, j=2 with k1=1: d1 and d2 vanish
+RULE V2A DIRECT
+P E $ | 01^n 0 0 1 1
+Q E $ | 01^n+3
+APPLY SR0 n:=n
+APPLY ZR1 n:=0
+APPLY ZL0
+APPLY SL n:=n
+APPLY LEND
+END
+# R, no defect: k0 -> 1 0 (k0+1) 1
+RULE R0 DIRECT
+P E $ | 01^n+1 $
+Q E $ | 0 1 0 01^n+2 1 $
+APPLY SR0 n:=n+1
+APPLY RB
+APPLY DLC n:=n
+APPLY DLEND
+END
+# R, one 0-defect: all bits -> 1, a new 0-defect at the left, a new 1-defect at the right
+RULE R1 DIRECT
+P E $ | 01^n+1 0 0 1 01^m+1 $
+Q E $ | 0 1 0 01^n+2 1 01^m+2 1 $
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=m+1
+APPLY RB
+APPLY DLC n:=m
+APPLY ZD
+APPLY DLC n:=n
+APPLY DLEND
+END
+# C0, a 00-pair directly below j=3: pair -> 1 (01) 0, gap above -1, new 0-defect at the left
+RULE C0A DIRECT
+P E $ | 01^n+1 0 0 01^m+1 1
+Q E $ | 0 1 0 01^n+1 1 0 1 0 01^m 0
+APPLY SR0 n:=n+1
+APPLY ZZR1 n:=m
+APPLY ZZL n:=m
+APPLY DLC n:=n
+APPLY DLEND
+END
+# C0 with a 0-defect below the pair (DL mode passes it): gap below the pair -1
+RULE C0B DIRECT
+P E $ | 01^n+1 0 0 1 01^q+1 0 0 01^m+1 1
+Q E $ | 0 1 0 01^n+2 1 01^q+1 1 0 1 0 01^m 0
+APPLY SR0 n:=n+1
+APPLY ZR0 n:=q+1
+APPLY ZZR1 n:=m
+APPLY ZZL n:=m
+APPLY DLC n:=q
+APPLY ZD
+APPLY DLC n:=n
+APPLY DLEND
+END
+# right end with a 00-pair on top: the pair dissolves, DL mode turns back into SL mode
+RULE RZZ DIRECT
+P E $ | 01^n+1 0 0 01^m+2 $
+Q E $ | 01^n+m+6 1 $
+APPLY SR0 n:=n+1
+APPLY ZZR0 n:=m+1
+APPLY RB
+APPLY DLC n:=m+1
+APPLY ZL0
+APPLY SL n:=n+1
+APPLY LEND
+END
