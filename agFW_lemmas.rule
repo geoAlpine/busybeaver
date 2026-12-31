@@ -1,0 +1,140 @@
+# agFW_lemmas.rule (agent FW, 2027-01-01): the K = 0 S-exit word of FT-3 (DY-1 from the Omega.0 tick, exit S, f = 3) for
+# the tickers D7 and D10 (Omega_6.0, Omega_9.0), every sigma = s (block length) and every owner base; the D4 case is DY1T.
+# Copied verbatim from agFF_lemmas.rule: FWALK, DSWEEP, MAC_I, MAC_II1, II0H, CHAIN, CHAINS, RARE_B, RB3SS, DY0M2, DY0M3, DY1K0.
+# New: PUSH2R6, PUSH2R9 (the s raw reads of 2 ending at the raw read of q = 6 / 9), DY1T6, DY1T9 (agFW_*).
+SPEC 1RB1LE_1RC1LD_1RD0LF_0LA0RD_---1LB_0LD1LF
+RULE FWALK INDUCTION n
+P F 1^n | 1
+Q F | 1^n 1
+BASE
+INDSTEP
+STEP 1
+APPLY FWALK
+END
+RULE DSWEEP INDUCTION n
+P D | 1^n
+Q D 0^n |
+BASE
+INDSTEP
+STEP 1
+APPLY DSWEEP
+END
+RULE MAC_I DIRECT
+P A | 0 0 0 1^n 1 0
+Q A 1 1 1 0^n | 0 0
+STEP 3
+APPLY DSWEEP n:=n+1
+STEP 1
+END
+RULE MAC_II1 DIRECT
+P A 1 0 1^n | 0 0 1
+Q A | 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 4
+END
+RULE II0H DIRECT
+P A 0 0 0 1^n | 0 0 1
+Q A | 0 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 3
+END
+RULE CHAIN DIRECT
+P D 1 1 1 | 0
+Q B | 1 1 1 0
+STEP 3
+END
+RULE CHAINS INDUCTION s
+P B 0 1110^s | 1
+Q B 0 | 1110^s 1
+BASE
+INDSTEP
+STEP 1
+APPLY CHAIN
+APPLY CHAINS s:=s
+END
+RULE RARE_B DIRECT
+P A 1 0 0 1^n | 0 0 1
+Q A | 1 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 3
+END
+RULE RB3SS DIRECT
+P A 0 0 1110^s 1 1 1 0 0 1^m | 0 0 1
+Q A | 0 0 1110^s 1 1 1 0 0 1^m 1 1 0
+APPLY RARE_B n:=m
+STEP 2
+APPLY CHAINS s:=s
+STEP 2
+END
+RULE DY0M2 DIRECT
+P A | 0 0 0 1 1 1 1 1 1 0 1 1 1 0 1 1 1 0
+Q A 1 1 1 0 0 1 1 | 0 0 1 1 0 1 0 1 1 1 0
+APPLY MAC_I n:=5
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+END
+RULE DY0M3 DIRECT
+P A | 0 0 0 1 1 1 1 1 1 1 1 1 0 1 1 1 0 1 1 1 0 1 1 1 0
+Q A 1 1 1 0 0 1 1 1 1 1 | 0 0 1 1 1 1 1 0 1 1 0 1 1 1 0
+APPLY MAC_I n:=8
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY II0H n:=2
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_I n:=0
+APPLY MAC_II1 n:=3
+END
+RULE DY1K0 DIRECT
+P A 1 0 0 0 1110^s 1 1 1 0 0 1^m | 0 0 1
+Q A | 0 0 1 1 0 1 1 0 1110^s 0 1^m 1 1 0
+APPLY RB3SS s:=s m:=m
+APPLY MAC_II1 n:=0
+END
+# PUSH2R6 / PUSH2R9: s raw reads of 2 (the D3.3 carry chain) ending at the raw read of q = 6 / q = 9
+RULE PUSH2R6 INDUCTION s
+P A | 0 0 0110^s 0 1 1 1 1 1 1 0
+Q A 1110^s | 0 0 0 1 1 1 1 1 1 0
+BASE
+INDSTEP
+APPLY MAC_I n:=1
+APPLY PUSH2R6 s:=s
+END
+RULE PUSH2R9 INDUCTION s
+P A | 0 0 0110^s 0 1 1 1 1 1 1 1 1 1 0
+Q A 1110^s | 0 0 0 1 1 1 1 1 1 1 1 1 0
+BASE
+INDSTEP
+APPLY MAC_I n:=1
+APPLY PUSH2R9 s:=s
+END
+# DY1T6: the Omega_6.0 tick (ticker D7) on an a_3 tick, exit S with f = 3 (K = 0).  Phase 2 starts at
+#   H 1^c 0^6 | 1 (0110)^s 0 1^6 0 Y   with Y = D3.0 D3.0 (instance), block = D3.3^s (sigma = s):
+#   II0H, the a_3 push, s raw reads of 2, the raw read of q = 6 (DY-0, m = 2: RB event with j = 2, V = A(Y)), RB3SS, II1.
+#   The owner returns with the word  1 0110 (1110)^(s+1) 0 1^4 0 A(Y)  =  D3.3 D3.2^(s+1) D4.0 A(Y)      (F = D_(p-3).0, p = 7)
+RULE DY1T6 DIRECT
+P A 1 0 0 0 0 0 0 | 0 0 1 0110^s 0 1 1 1 1 1 1 0 1 1 1 0 1 1 1 0
+Q A | 0 0 1 1 0 1 1 0 1110^s 1 1 1 0 0 1 1 1 1 0 1 0 1 0 1 1 1 0
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY PUSH2R6 s:=s
+APPLY DY0M2
+APPLY DY1K0 s:=s+1 m:=2
+END
+# DY1T9: the same for Omega_9.0 (ticker D10), Y = D3.0^3; DY-0 with m = 3 (j = 5, V = A^2(Y) = D3.2 D3.0 D3.0):
+#   word  1 0110 (1110)^(s+1) 0 1^7 0 A^2(Y)  =  D3.3 D3.2^(s+1) D7.0 A^2(Y)                                  (F = D_(p-3).0, p = 10)
+RULE DY1T9 DIRECT
+P A 1 0 0 0 0 0 0 | 0 0 1 0110^s 0 1 1 1 1 1 1 1 1 1 0 1 1 1 0 1 1 1 0 1 1 1 0
+Q A | 0 0 1 1 0 1 1 0 1110^s 1 1 1 0 0 1 1 1 1 1 1 1 0 1 1 1 1 0 1 1 0 1 1 1 0
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY PUSH2R9 s:=s
+APPLY DY0M3
+APPLY DY1K0 s:=s+1 m:=5
+END
