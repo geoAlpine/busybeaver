@@ -1,0 +1,206 @@
+# agFB_lemmas.rule (agent FB, 2026-12-31): finite-shape cores of DQ-B/DQ-D/DU-1(m=1)/DU-2a/DU-2b/DW-3/DY-1/DY-3/FRAMERUN,
+# for every base and every context below the base (rule_check unmodified).
+# FWALK, DSWEEP, MAC_I, MAC_II1, II0H copied verbatim from agDQ_calc.rule; CHAIN, CHAINS, RARE_B, RB4 from agDW_ep.rule; RB3SS from agDY_ep.rule.
+SPEC 1RB1LE_1RC1LD_1RD0LF_0LA0RD_---1LB_0LD1LF
+RULE FWALK INDUCTION n
+P F 1^n | 1
+Q F | 1^n 1
+BASE
+INDSTEP
+STEP 1
+APPLY FWALK
+END
+RULE DSWEEP INDUCTION n
+P D | 1^n
+Q D 0^n |
+BASE
+INDSTEP
+STEP 1
+APPLY DSWEEP
+END
+RULE MAC_I DIRECT
+P A | 0 0 0 1^n 1 0
+Q A 1 1 1 0^n | 0 0
+STEP 3
+APPLY DSWEEP n:=n+1
+STEP 1
+END
+RULE MAC_II1 DIRECT
+P A 1 0 1^n | 0 0 1
+Q A | 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 4
+END
+# II0 stopped at its intermediate A0 event (the frame event  L' | 0 1^(j+2) 0 R''):
+RULE II0H DIRECT
+P A 0 0 0 1^n | 0 0 1
+Q A | 0 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 3
+END
+RULE CHAIN DIRECT
+P D 1 1 1 | 0
+Q B | 1 1 1 0
+STEP 3
+END
+RULE CHAINS INDUCTION s
+P B 0 1110^s | 1
+Q B 0 | 1110^s 1
+BASE
+INDSTEP
+STEP 1
+APPLY CHAIN
+APPLY CHAINS s:=s
+END
+RULE RARE_B DIRECT
+P A 1 0 0 1^n | 0 0 1
+Q A | 1 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 3
+END
+RULE RB4 DIRECT
+P A 1 1 1 1 1^n 0 0 1^m | 0 0 1
+Q A 1^n 0 0 0 | 0 0 0 1^m 1 1 0
+APPLY RARE_B n:=m
+STEP 8
+END
+RULE RB3SS DIRECT
+P A 0 0 1110^s 1 1 1 0 0 1^m | 0 0 1
+Q A | 0 0 1110^s 1 1 1 0 0 1^m 1 1 0
+APPLY RARE_B n:=m
+STEP 2
+APPLY CHAINS s:=s
+STEP 2
+END
+# ---------------------------------------------------------------------------------------------------------------
+# agent FB: finite-shape cores of the hand lemmas, for every base 1^n, every G and every z >= 1 (the L window starts
+# with the 0 below the base, so nothing below it is read), and for every value of the other variables.
+# The marker "| 0 0" is the two A0-event cells; the call Phi^b(k, X) starts at  G 0^z 1^b | 0 1^k 0 X  and returns at
+# the first A0 event with L = G 0^z 1^j and R starting with 1 (value j+2).
+# DQ-B, X = 1W:  Phi^n(2, 1W) = (n+4, 1 0 W)
+RULE DQB1 DIRECT
+P A 0 1^n | 0 0 0 1 1 0 1
+Q A 0 1^n 1 1 | 0 0 1 1 0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+END
+# DQ-D, X = 1W:  Phi^n(1, 1W) = (n+5, W)
+RULE DQD1 DIRECT
+P A 0 1^n | 0 0 0 1 0 1
+Q A 0 1^n 1 1 1 | 0 0 1
+APPLY MAC_I n:=0
+END
+# DQ-D, X = 0 1^r 0 V:  the next A0 event is the start of Phi^(n+3)(r, V) with the same G, z (same return test)
+RULE DQD2 DIRECT
+P A 0 1^n | 0 0 0 1 0 0 1
+Q A 0 1^n 1 1 1 | 0 0 0 1
+APPLY MAC_I n:=0
+END
+# DU-1 m = 1 (T_4 = A) with DU-2a, non-recursive D3 transitions, any base:  Phi^n(4, X) = (n+7, A(X))
+# D3.0 -> D3.1:  A(1110 Y) = 1010 Y
+RULE T4D30 DIRECT
+P A 0 1^n | 0 0 0 1 1 1 1 0 1 1 1 0
+Q A 0 1^n 1 1 1 1 1 | 0 0 1 1 0 1 0
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+END
+# D3.1 -> D3.2 (rest starts with 1):  A(1010 1 Y'') = 11110 Y''   (raw read of 1, DQ-D first case, DQ-A z = 1)
+RULE T4D31 DIRECT
+P A 0 1^n | 0 0 0 1 1 1 1 0 1 0 1 0 1
+Q A 0 1^n 1 1 1 1 1 | 0 0 1 1 1 1 1 0
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_I n:=0
+APPLY MAC_II1 n:=3
+END
+# D3.2 -> D3.3:  A(11110 Y'') = 10110 Y''
+RULE T4D32 DIRECT
+P A 0 1^n | 0 0 0 1 1 1 1 0 1 1 1 1 0
+Q A 0 1^n 1 1 1 1 1 | 0 0 1 1 0 1 1 0
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+END
+# D3.3 -> D3.0 with one tick to the rest (instance: rest = D3.0):  A(10110 110) = 1110 1010   (raw read of 2, DQ-B)
+RULE T4D33 DIRECT
+P A 0 1^n | 0 0 0 1 1 1 1 0 1 0 1 1 0 1 1 0
+Q A 0 1^n 1 1 1 1 1 | 0 0 1 1 1 1 0 1 0 1 0
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY MAC_II1 n:=2
+END
+# DU-2b D_p.1 -> D_p.0, and DY-Z1's Omega_q.1 -> Omega_q.0, for every run length p+2:  A(1^(p+2) 0 Y) = 1 0 1^p 0 Y
+RULE T4DP1 DIRECT
+P A 0 1^n | 0 0 0 1 1 1 1 0 1 1 1^p 0
+Q A 0 1^n 1 1 1 1 1 | 0 0 1 1 0 1^p 0
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+END
+# DY-3 instance (Delta pair absorption, u = 4, r' = D3.0):  A(D3.1b D4.0 D3.0) = A(1010 0 1111 0 1110) = 1^9 0 1010 = D7.1 A(D3.0)
+RULE T4DY3 DIRECT
+P A 0 1^n | 0 0 0 1 1 1 1 0 1 0 1 0 0 1 1 1 1 0 1 1 1 0
+Q A 0 1^n 1 1 1 1 1 | 0 0 1 1 1 1 1 1 1 1 1 1 0 1 0 1 0
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_I n:=0
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY MAC_II1 n:=8
+END
+# FRAMERUN core (s = 1, k = 2) on a frame of any length n+3, then DQ-A z >= 3:  Lam 0^(n+3) | 0 11 0 1W -> Lam 0^n | 0 1^4 0 1 0 W
+RULE FR1 DIRECT
+P A 0 0 0 0^n | 0 0 0 1 1 0 1
+Q A 0^n | 0 0 0 1 1 1 1 0 1 0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY II0H n:=2
+END
+# DW-3, m = 1, base b = n+1 >= 1 (instance X = D3.0 D3.0):  Phi^(n+1)(3, 1110 1110) = (n+7, A^2(X)) = (n+7, 11110 110),
+# with exactly one RB (RB4, face n+4 = b+3).
+RULE DW3M1 DIRECT
+P A 0 1 1^n | 0 0 0 1 1 1 0 1 1 1 0 1 1 1 0
+Q A 0 1^n 1 1 1 1 1 | 0 0 1 1 1 1 1 0 1 1 0
+APPLY MAC_I n:=2
+APPLY RB4 n:=n m:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY II0H n:=2
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_I n:=0
+APPLY MAC_II1 n:=3
+END
+# DY-1, K = 0 (frame 0^3 on an owner base ending in 1), every s, m:  the owner returns (c+1, 1 0 tl(R_s)),
+# R_s = (1110)^s 111 0 0 1^(m+2) 0 R'
+RULE DY1K0 DIRECT
+P A 1 0 0 0 1110^s 1 1 1 0 0 1^m | 0 0 1
+Q A | 0 0 1 1 0 1 1 0 1110^s 0 1^m 1 1 0
+APPLY RB3SS s:=s m:=m
+APPLY MAC_II1 n:=0
+END
+# DY-1, K = 1 (frame 0^6), every s, m:  the owner returns (c+1, 1^3 0 A(R_s)) = (c+1, 111 0 1010 (1110)^s 0 1^(m+2) 0 R')
+RULE DY1K1 DIRECT
+P A 1 0 0 0 0 0 0 1110^s 1 1 1 0 0 1^m | 0 0 1
+Q A | 0 0 1 1 1 1 0 1 0 1 0 1110^s 0 1^m 1 1 0
+APPLY RB3SS s:=s m:=m
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY MAC_II1 n:=2
+END
