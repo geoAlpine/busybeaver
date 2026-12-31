@@ -1,0 +1,215 @@
+# agFT_inst.rule (agent FT, 2027-01-01): whole root calls of F15 that contain one birth (CUT or D'1 with its cascade),
+# on small concrete root words.  P is the root return before the call, Q the one the birth maps FT-1/2/3 predict
+# (AGFT_2027-01-01.md).  Each proof is plain machine steps (STEP), so rule_check runs the TM itself.  Both sides
+# are $-sides (blank beyond), as at a root return.  rule_check unmodified (coordinator build rc3).
+SPEC 1RB1LE_1RC1LD_1RD0LF_0LA0RD_---1LB_0LD1LF
+# C@1 C@2 S0@2 b=2 L=2 :  n=16  D10.1 D13.1 | V(lsd first)=[0, 2]  W=AEa   ->  n=4  3.3 D7.0 D10.0 D13.0 3.1 3.0 3.1 3.3  W=one
+RULE FT00 DIRECT
+P A $ | 0^3 1^16 0 1^12 0 1^15 0 1^3 0 1^4 0^3 1 0 1^2 $
+Q A $ | 0^3 1^4 0 1 0 1^2 0^2 1^7 0 1 0 1^10 0 1 0 1^13 0 1 0 1 0 1^3 0 1 0 1 0 1 0 1^2 $
+STEP 1895
+END
+# C@1 C@2 S0@2 b=1 L=2 :  n=16  D4.1 D10.1 | V(lsd first)=[0, 3]  W=one   ->  n=7  3.3 D4.0 D4.1 D10.1 3.1 3.1 3.0  W=blank
+RULE FT01 DIRECT
+P A $ | 0^3 1^16 0 1^6 0 1^12 0 1^3 0 1 0 1^2 $
+Q A $ | 0^3 1^7 0 1 0 1^2 0^2 1^4 0 1^6 0 1^12 0 1 0 1 0 1 0 1 0 1^3 $
+STEP 1139
+END
+# C@1 S0@1 b=1 L=2 :  n=19  D7.1 | V(lsd first)=[0]  W=11   ->  n=10  3.0 D4.1 D7.0 3.3 3.0  W=blank
+RULE FT02 DIRECT
+P A $ | 0^3 1^19 0 1^9 0 1^3 0 1^2 $
+Q A $ | 0^3 1^10 0 1^3 0 1^6 0 1 0 1^7 0 1 0 1^2 0 1^2 $
+STEP 1091
+END
+# C@1 S0@1 b=1 L=2 :  n=19  D7.1 | V(lsd first)=[0, 2, 2]  W=AEb   ->  n=10  3.3 D4.0 D7.1 3.3 3.0 3.0 3.0  W=11
+RULE FT03 DIRECT
+P A $ | 0^3 1^19 0 1^9 0 1^3 0 1^4 0 1^3 0^3 1^2 $
+Q A $ | 0^3 1^10 0 1 0 1^2 0^2 1^4 0 1^9 0 1 0 1^2 0 1^2 0 1^3 0 1^3 0 1^2 $
+STEP 2465
+END
+# C@1 S0@1 b=3 L=2 :  n=19  D7.1 | V(lsd first)=[2]  W=Ea   ->  n=4  3.3 D10.0 D7.0 3.1 3.1 3.3  W=one
+RULE FT04 DIRECT
+P A $ | 0^3 1^19 0 1^9 0 1^4 0 1 0 1 0 1^2 $
+Q A $ | 0^3 1^4 0 1 0 1^2 0^2 1^10 0 1 0 1^7 0 1 0 1 0 1 0 1 0 1 0 1^2 $
+STEP 1049
+END
+# C@1 S@2 f=3 :  n=16  D10.0 D13.1 | V(lsd first)=[0, 0]  W=Ea   ->  n=13  3.1 3.3 D7.0 D13.0 3.1 3.2 3.1 3.3  W=one
+RULE FT05 DIRECT
+P A $ | 0^3 1^16 0 1 0 1^10 0 1^15 0 1^3 0 1^3 0 1^2 0 1 0 1^2 $
+Q A $ | 0^3 1^13 0 1 0 1 0 1 0 1^2 0^2 1^7 0 1 0 1^13 0 1 0 1 0 1^4 0^2 1 0 1 0 1^2 $
+STEP 3941
+END
+# C@1 S@2 f=3 :  n=19  D7.0 D13.0 3.2 D7.1 | V(lsd first)=[2]  W=one   ->  n=22  3.3 3.1 3.0 D10.1 3.1 D7.0 3.3 3.0  W=blank
+RULE FT06 DIRECT
+P A $ | 0^3 1^19 0 1 0 1^7 0 1 0 1^13 0 1^4 0 1^8 0 1^4 $
+Q A $ | 0^3 1^22 0 1 0 1^2 0^2 1 0 1^3 0 1^12 0 1 0 1 0 1 0 1^7 0 1 0 1^2 0 1^2 $
+STEP 3305
+END
+# CUT f=3 :  n=16  D13.1 3.2 D7.1 | V(lsd first)=[1]  W=11   ->  n=19  D13.1 3.2 3.0 3.1 3.3 3.2  W=one
+RULE FT08 DIRECT
+P A $ | 0^3 1^16 0 1^15 0 1^4 0 1^8 0 1 0 1 0 1^2 $
+Q A $ | 0^3 1^19 0 1^15 0 1^4 0 1^2 0 1 0 1 0 1 0 1^2 0 1^3 $
+STEP 4207
+END
+# CUT f=3 :  n=7  D7.0 | V(lsd first)=[3]  W=AEa   ->  n=10  3.1 3.3 3.2 3.2  W=Eb
+RULE FT09 DIRECT
+P A $ | 0^3 1^7 0 1 0 1^7 0 1 0 1^2 0^3 1 0 1^2 $
+Q A $ | 0^3 1^10 0 1 0 1 0 1 0 1^2 0 1^3 0 1^3 0 1 0 1^2 $
+STEP 141
+END
+# CUT f=3 :  n=16  3.1 D7.1 | V(lsd first)=[1]  W=AEb   ->  n=19  3.1 3.0 3.3 3.2 3.2 3.0  W=blank
+RULE FT10 DIRECT
+P A $ | 0^3 1^16 0 1 0 1 0 1^9 0 1 0 1 0 1 0^2 1^2 $
+Q A $ | 0^3 1^19 0 1 0 1 0 1^3 0 1 0 1^2 0 1^3 0 1^3 0 1^2 $
+STEP 939
+END
+# CUT f=3 :  n=19  3.0 D7.0 D7.0 | V(lsd first)=[1]  W=Ea   ->  n=22  3.0 D7.0 3.1 3.3 3.2 3.2  W=Eb
+RULE FT11 DIRECT
+P A $ | 0^3 1^19 0 1^3 0 1 0 1^7 0 1 0 1^7 0 1 0 1 0 1^2 0 1 0 1^2 $
+Q A $ | 0^3 1^22 0 1^3 0 1 0 1^7 0 1 0 1 0 1 0 1^2 0 1^3 0 1^3 0 1 0 1^2 $
+STEP 2231
+END
+# CUT f=3 :  n=19  D7.0 | V(lsd first)=[1]  W=Eb   ->  n=22  3.1 3.1 3.0 3.3 3.0  W=blank
+RULE FT12 DIRECT
+P A $ | 0^3 1^19 0 1 0 1^7 0 1 0 1 0 1^2 0 1^2 $
+Q A $ | 0^3 1^22 0 1 0 1 0 1 0 1 0 1^3 0 1 0 1^2 0 1^2 $
+STEP 1927
+END
+# CUT f=3 :  n=10  D13.1 | V(lsd first)=[1, 0]  W=one   ->  n=13  D7.1 3.3 3.2 3.2 3.2  W=one
+RULE FT13 DIRECT
+P A $ | 0^3 1^10 0 1^15 0 1 0 1 0 1^3 0 1 $
+Q A $ | 0^3 1^13 0 1^9 0 1 0 1^2 0 1^3 0 1^3 0 1^3 $
+STEP 933
+END
+# CUT f=3 :  n=16   | V(lsd first)=[1]  W=11   ->  n=13  3.1 3.3 3.2  W=one
+RULE FT14 DIRECT
+P A $ | 0^3 1^16 0 1 0 1 0 1^2 $
+Q A $ | 0^3 1^13 0 1 0 1 0 1 0 1^2 0 1^3 $
+STEP 463
+END
+# CUT f=3 :  n=19   | V(lsd first)=[1, 3, 2]  W=AEa   ->  n=16  3.2 3.3 3.2 3.2 3.2  W=Eb
+RULE FT15 DIRECT
+P A $ | 0^3 1^19 0 1 0 1 0 1 0 1^2 0 1^3 0^3 1 0 1^2 $
+Q A $ | 0^3 1^16 0 1^4 0^2 1^2 0 1^3 0 1^3 0 1^3 0 1 0 1^2 $
+STEP 1159
+END
+# CUT f=3 :  n=10   | V(lsd first)=[1]  W=AEb   ->  n=7  3.3 3.2 3.2 3.0  W=blank
+RULE FT16 DIRECT
+P A $ | 0^3 1^10 0 1 0 1 0 1 0^2 1^2 $
+Q A $ | 0^3 1^7 0 1 0 1^2 0 1^3 0 1^3 0 1^2 $
+STEP 159
+END
+# CUT f=6 :  n=16  3.1 D7.0 D13.1 | V(lsd first)=[3]  W=11   ->  n=19  3.1 D7.0 D4.1 3.1 3.1 3.0 3.0  W=blank
+RULE FT17 DIRECT
+P A $ | 0^3 1^16 0 1 0 1 0 1 0 1^7 0 1^15 0 1 0 1^2 0 1 $
+Q A $ | 0^3 1^19 0 1 0 1 0 1 0 1^7 0 1^6 0 1 0 1 0 1 0 1 0 1^3 0 1^3 $
+STEP 1269
+END
+# CUT f=9 :  n=16  D13.1 | V(lsd first)=[3]  W=AEa   ->  n=19  3.2 D4.0 3.3 3.0 3.0 3.3  W=one
+RULE FT18 DIRECT
+P A $ | 0^3 1^16 0 1^15 0 1 0 1^2 0^3 1 0 1^2 $
+Q A $ | 0^3 1^19 0 1^4 0^2 1^4 0 1 0 1^2 0 1^2 0 1^3 0 1 0 1^2 $
+STEP 949
+END
+# CUT f=6 :  n=16  D10.0 D10.1 | V(lsd first)=[3, 2, 1]  W=AEb   ->  n=19  D10.0 3.0 3.3 3.1 3.0 3.0 3.0 3.0  W=11
+RULE FT19 DIRECT
+P A $ | 0^3 1^16 0 1 0 1^10 0 1^12 0 1 0 1^2 0 1^3 0^2 1 0 1 0^2 1^2 $
+Q A $ | 0^3 1^19 0 1 0 1^10 0 1^3 0 1 0 1^2 0^2 1 0 1^3 0 1^3 0 1^3 0 1^3 0 1^2 $
+STEP 3977
+END
+# CUT f=6 :  n=10  D13.1 D10.0 | V(lsd first)=[3]  W=Ea   ->  n=13  D13.1 3.1 3.3 3.1 3.0 3.0 3.3  W=one
+RULE FT20 DIRECT
+P A $ | 0^3 1^10 0 1^15 0 1 0 1^10 0 1 0 1^2 0 1 0 1 0 1^2 $
+Q A $ | 0^3 1^13 0 1^15 0 1 0 1 0 1 0 1^2 0^2 1 0 1^3 0 1^3 0 1 0 1^2 $
+STEP 1209
+END
+# CUT f=6 :  n=16  D4.0 D13.1 | V(lsd first)=[3, 0]  W=Eb   ->  n=19  D4.0 D4.1 3.0 3.1 3.0 3.0 3.0  W=11
+RULE FT21 DIRECT
+P A $ | 0^3 1^16 0 1 0 1^4 0 1^15 0 1 0 1^2 0 1^2 0 1^2 0 1^2 $
+Q A $ | 0^3 1^19 0 1 0 1^4 0 1^6 0 1^3 0 1 0 1 0 1^3 0 1^3 0 1^3 0 1^2 $
+STEP 2467
+END
+# CUT f=6 :  n=10  D10.0 | V(lsd first)=[3, 2]  W=one   ->  n=13  3.1 3.0 3.1 3.0 3.0 3.0  W=blank
+RULE FT22 DIRECT
+P A $ | 0^3 1^10 0 1 0 1^10 0 1 0 1^2 0 1^3 $
+Q A $ | 0^3 1^13 0 1 0 1 0 1^3 0 1 0 1 0 1^3 0 1^3 0 1^3 $
+STEP 455
+END
+# CUT f=6 :  n=19   | V(lsd first)=[3, 0, 2]  W=AEa   ->  n=13  3.0 3.1 3.0 3.0 3.0 3.0 3.3  W=one
+RULE FT23 DIRECT
+P A $ | 0^3 1^19 0 1 0 1^2 0 1^2 0 1^4 0^3 1 0 1^2 $
+Q A $ | 0^3 1^13 0 1^3 0 1 0 1 0 1^3 0 1^3 0 1^3 0 1^3 0 1 0 1^2 $
+STEP 1541
+END
+# CUT f=6 :  n=16   | V(lsd first)=[3]  W=Eb   ->  n=10  3.1 3.1 3.0 3.0  W=11
+RULE FT24 DIRECT
+P A $ | 0^3 1^16 0 1 0 1^2 0 1 0 1^2 $
+Q A $ | 0^3 1^10 0 1 0 1 0 1 0 1 0 1^3 0 1^3 0 1^2 $
+STEP 333
+END
+# CUT f=6 :  n=10   | V(lsd first)=[3]  W=one   ->  n=4  3.0 3.1 3.0 3.0  W=blank
+RULE FT25 DIRECT
+P A $ | 0^3 1^10 0 1 0 1^2 $
+Q A $ | 0^3 1^4 0 1^3 0 1 0 1 0 1^3 0 1^3 $
+STEP 89
+END
+# D1 S0 b=1 L=2 :  n=10  D13.0 | V(lsd first)=[2]  W=AEa   ->  n=13  3.3 3.3 D4.0 3.2 3.0 3.3  W=one
+RULE FT26 DIRECT
+P A $ | 0^3 1^10 0 1 0 1^13 0 1^4 0^3 1 0 1^2 $
+Q A $ | 0^3 1^13 0 1 0 1^2 0^2 1^2 0^2 1^4 0 1^4 0 1^2 0 1 0 1^2 $
+STEP 369
+END
+# D1 S0 b=1 L=2 :  n=19  3.3 D13.1 D13.1 | V(lsd first)=[2, 1]  W=Eb   ->  n=22  3.3 D13.1 3.0 3.1 D4.0 3.3 3.0 3.0  W=11
+RULE FT27 DIRECT
+P A $ | 0^3 1^19 0 1 0 1^2 0 1^14 0 1^15 0 1^4 0^2 1 0 1^2 0 1^2 $
+Q A $ | 0^3 1^22 0 1 0 1^2 0 1^14 0 1^3 0 1 0 1 0 1 0 1^4 0 1 0 1^2 0 1^2 0 1^3 0 1^2 $
+STEP 4583
+END
+# D1 S0 b=1 L=2 :  n=13  D13.0 | V(lsd first)=[2]  W=one   ->  n=16  3.3 3.0 D4.1 3.3 3.0  W=blank
+RULE FT28 DIRECT
+P A $ | 0^3 1^13 0 1 0 1^13 0 1^4 $
+Q A $ | 0^3 1^16 0 1 0 1^2 0 1^2 0 1^6 0 1 0 1^2 0 1^2 $
+STEP 619
+END
+# D1 S0 b=3 L=2 :  n=19   | V(lsd first)=[2]  W=Eb   ->  n=4  3.3 D10.0 3.1 3.2  W=11
+RULE FT29 DIRECT
+P A $ | 0^3 1^19 0 1^4 0 1 0 1^2 $
+Q A $ | 0^3 1^4 0 1 0 1^2 0^2 1^10 0 1 0 1 0 1^4 0 1 $
+STEP 751
+END
+# D1 S0 b=1 L=2 :  n=13   | V(lsd first)=[2, 3]  W=one   ->  n=4  3.3 D4.0 3.2 3.0 3.0  W=blank
+RULE FT30 DIRECT
+P A $ | 0^3 1^13 0 1^4 0^2 1^2 $
+Q A $ | 0^3 1^4 0 1 0 1^2 0^2 1^4 0 1^4 0 1^2 0 1^3 $
+STEP 205
+END
+# S@1 f=3 :  n=16  D4.0 | V(lsd first)=[3]  W=11   ->  n=13  3.0 3.3 3.3 3.1 3.0  W=blank
+RULE FT31 DIRECT
+P A $ | 0^3 1^16 0 1 0 1^4 0 1 0 1^2 0 1 $
+Q A $ | 0^3 1^13 0 1^3 0 1 0 1^2 0^2 1^2 0^2 1 0 1^3 $
+STEP 795
+END
+# S@1 f=3 :  n=10  D10.0 D10.0 | V(lsd first)=[0]  W=AEa   ->  n=13  D4.0 3.0 3.3 D7.0 3.3 3.0 3.3  W=one
+RULE FT32 DIRECT
+P A $ | 0^3 1^10 0 1 0 1^10 0 1 0 1^10 0 1^3 0 1 0^2 1 0 1^2 $
+Q A $ | 0^3 1^13 0 1 0 1^4 0 1^3 0 1 0 1^2 0^2 1^7 0 1 0 1^2 0 1^2 0 1 0 1^2 $
+STEP 657
+END
+# S@1 f=3 :  n=13  D13.0 | V(lsd first)=[0, 2]  W=Ea   ->  n=10  3.3 3.2 D10.0 3.1 3.1 3.0 3.3  W=one
+RULE FT33 DIRECT
+P A $ | 0^3 1^13 0 1 0 1^13 0 1^3 0 1^4 0 1 0 1 0 1^2 $
+Q A $ | 0^3 1^10 0 1 0 1^2 0 1^3 0^2 1^10 0 1 0 1 0 1 0 1 0 1^3 0 1 0 1^2 $
+STEP 1735
+END
+# S@1 f=3 :  n=19  D7.1 D4.0 | V(lsd first)=[0]  W=Eb   ->  n=22  3.2 3.2 3.3 3.3 3.1 3.0  W=11
+RULE FT34 DIRECT
+P A $ | 0^3 1^19 0 1^9 0 1 0 1^4 0 1^3 0 1^2 0 1^2 $
+Q A $ | 0^3 1^22 0 1^4 0 1^3 0^2 1^2 0^2 1^2 0^2 1 0 1^3 0 1^2 $
+STEP 2531
+END
+# S@1 f=3 :  n=16  D7.1 3.3 D10.1 | V(lsd first)=[2]  W=one   ->  n=19  3.2 3.3 3.2 3.2 D7.0 3.3 3.1  W=blank
+RULE FT35 DIRECT
+P A $ | 0^3 1^16 0 1^9 0 1 0 1^2 0 1^11 0 1^4 $
+Q A $ | 0^3 1^19 0 1^4 0^2 1^2 0 1^3 0 1^3 0^2 1^7 0 1 0 1^2 0^2 1 $
+STEP 1709
+END
