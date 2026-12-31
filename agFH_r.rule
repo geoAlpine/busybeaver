@@ -1,0 +1,157 @@
+# agFH_r.rule (agent FH, 2026-12-31): F06, the M06 rules of agEL_m06.rule (verbatim) plus composite rules for AGFH.
+# Head = first cell after '|'.  New rules are proved by APPLY of M06 rules only (no STEP line).  See AGFH_2026-12-31.md.
+SPEC 1RB0LD_1LC1RE_1LF0RA_1LA1LD_1RC0RE_---1LC
+RULE INIT DIRECT
+P A $ | $
+Q E $ 1 1 | $
+STEP 7
+END
+RULE ER INDUCTION n
+P E | 1^n 0
+Q E 0^n | 0
+BASE
+INDSTEP
+STEP 1
+APPLY ER
+END
+RULE DR INDUCTION n
+P D 0 1^n | 1
+Q D | 0 1^n 1
+BASE
+STEP 1
+INDSTEP
+STEP 1
+APPLY DR
+END
+RULE ZIG0 DIRECT
+P D 0 1 | 0
+Q D | 0 0 1
+STEP 2
+END
+RULE ZIG1 DIRECT
+P D 1 1 | 0
+Q D | 1 0 1
+STEP 2
+END
+RULE TURN DIRECT
+P D 0 | 0 1^n 0
+Q E 1 1 0^n | 0
+STEP 3
+APPLY ER n:=n
+END
+RULE CAS DIRECT
+P E | 0 1 0 1 1^n 0
+Q E 1 0 1 1 0^n | 0
+STEP 4
+APPLY ER n:=n
+END
+RULE BNC DIRECT
+P E | 0 1 0 0
+Q E 1 1 1 | 0
+STEP 9
+END
+RULE END0A DIRECT
+P E 0 | 0 1 1 1
+Q D | 0 0 1 0 1
+STEP 5
+END
+RULE END1A DIRECT
+P E 1 | 0 1 1 1
+Q D | 1 0 1 0 1
+STEP 5
+END
+RULE END0B DIRECT
+P E 0 | 0 1 1 0 0
+Q D | 0 0 1 0 0 0
+STEP 5
+END
+RULE END1B DIRECT
+P E 1 | 0 1 1 0 0
+Q D | 1 0 1 0 0 0
+STEP 5
+END
+RULE END0C DIRECT
+P E 0 | 0 1 1 0 1 0 1
+Q D | 0 0 1 0 0 1 0 1
+STEP 5
+END
+RULE END1C DIRECT
+P E 1 | 0 1 1 0 1 0 1
+Q D | 1 0 1 0 0 1 0 1
+STEP 5
+END
+RULE END0D DIRECT
+P E 0 | 0 1 1 0 1 1 1
+Q D | 0 0 1 0 0 1 1 1
+STEP 5
+END
+RULE END1D DIRECT
+P E 1 | 0 1 1 0 1 1 1
+Q D | 1 0 1 0 0 1 1 1
+STEP 5
+END
+RULE CL INDUCTION m
+P C 1 1 01^m | 0 1
+Q D | 0 0 1^2m+2
+BASE
+STEP 4
+INDSTEP
+STEP 2
+APPLY CL
+END
+RULE CH0 DIRECT
+P E 1 | 0 0
+Q D | 0 0 1
+STEP 5
+END
+RULE CH1 DIRECT
+P E 1 1 01^m 0 | 0 0
+Q D | 0 0 1^2m+3
+STEP 3
+APPLY CL m:=m
+END
+# FH1CH: the only CH1 shape on a rule-generated orbit (Lemma FH-1): CAS(n=1) lands on 00, CH1 with m=0, the empty TURN at bb
+# (c(bb-1)=0), then END1A.  So no CH1 starts next to a zero-run of length >= 2, and the R5 window (c(bb-1)=1) is never met.
+RULE FH1CH DIRECT
+P E | 0 1 0 1 1 0 0
+Q D 1 1 | 1 0 1 0 1
+APPLY CAS n:=1
+APPLY CH1 m:=0
+APPLY TURN n:=0
+APPLY END1A
+END
+# R1ODD: the R1 window inside an odd R-node header 10110: a return (INC1) whose TURN is at the top pair.  n_T = 2m+2 is even.
+RULE R1ODD DIRECT
+P D 1 0 1 1 0 0 0 11^m 1 | 1 0
+Q E 1 0 1 1 0 1 1 00^m 0 0 | 0
+APPLY DR n:=2m+1
+APPLY TURN n:=2m+2
+END
+# R3CAS: the only R3 realisation that survives Lemma FH-1/FH-2 (CAS n=1, BNC, CH0); it creates w1 0110110 at x-7.
+RULE R3CAS DIRECT
+P E | 0 1 0 1 1 0 1 0 0 0
+Q D 1 0 1 1 0 1 1 | 0 0 1
+APPLY CAS n:=1
+APPLY BNC
+APPLY CH0
+END
+# R2W1 / R2W2: the R2 route of Corollary FH-4: a k=2 END-C window (cells xp..xp+8 = 0 1 0 0 1 0 1 ? 0) entered at xp-2 with
+# c(xp-1)=1: CAS(n=0), then CH0 at xp+2, which creates w1 / w2 at xp+2.
+RULE R2W1 DIRECT
+P E | 0 1 0 1 0 0 1 0 1 1 0
+Q D 1 0 1 | 0 0 1 1 0 1 1 0
+APPLY CAS n:=0
+APPLY CH0
+END
+RULE R2W2 DIRECT
+P E | 0 1 0 1 0 0 1 0 1 0 0
+Q D 1 0 1 | 0 0 1 1 0 1 0 0
+APPLY CAS n:=0
+APPLY CH0
+END
+# K2BNC: the observed entry (l = 0) into a k=2 END window: BNC at xp destroys the pair (xp+2, xp+3).
+RULE K2BNC DIRECT
+P E | 0 1 0 0
+Q E 1 1 1 | 0
+APPLY BNC
+END
