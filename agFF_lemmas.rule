@@ -1,0 +1,344 @@
+# agFF_lemmas.rule (agent FF, 2026-12-31): parametric cores for the F15 foundation lemmas of AGFB §4-§5 (DU-5, DW-1, DW-3, DY-0, DY-1, DY-3),
+# for every base / every context below the window (rule_check unmodified).
+# Copied verbatim: FWALK, DSWEEP, MAC_I, MAC_II1, II0H, CHAIN, CHAINS, RARE_B, RB4, RB3SS from agFB_lemmas.rule;
+# CHAINSF, D1EP, D1RET, D1 from agDW_ep.rule; CUT from agDU_end.rule; DY1K0 (agFB_lemmas.rule), RB3C4S, RB3C4R (agDY_ep.rule) further down.
+# New rules: PUSH2, CUT3R, DU5F, DW1B, DW1S, DY0M2, DW3M2, PUSH2Q, DY0M3, DW3M3, DY1K2, DY1T, DY2T, DY3P, DY3C (15).
+SPEC 1RB1LE_1RC1LD_1RD0LF_0LA0RD_---1LB_0LD1LF
+RULE FWALK INDUCTION n
+P F 1^n | 1
+Q F | 1^n 1
+BASE
+INDSTEP
+STEP 1
+APPLY FWALK
+END
+RULE DSWEEP INDUCTION n
+P D | 1^n
+Q D 0^n |
+BASE
+INDSTEP
+STEP 1
+APPLY DSWEEP
+END
+RULE MAC_I DIRECT
+P A | 0 0 0 1^n 1 0
+Q A 1 1 1 0^n | 0 0
+STEP 3
+APPLY DSWEEP n:=n+1
+STEP 1
+END
+RULE MAC_II1 DIRECT
+P A 1 0 1^n | 0 0 1
+Q A | 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 4
+END
+RULE II0H DIRECT
+P A 0 0 0 1^n | 0 0 1
+Q A | 0 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 3
+END
+RULE CHAIN DIRECT
+P D 1 1 1 | 0
+Q B | 1 1 1 0
+STEP 3
+END
+RULE CHAINS INDUCTION s
+P B 0 1110^s | 1
+Q B 0 | 1110^s 1
+BASE
+INDSTEP
+STEP 1
+APPLY CHAIN
+APPLY CHAINS s:=s
+END
+RULE RARE_B DIRECT
+P A 1 0 0 1^n | 0 0 1
+Q A | 1 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 3
+END
+RULE RB4 DIRECT
+P A 1 1 1 1 1^n 0 0 1^m | 0 0 1
+Q A 1^n 0 0 0 | 0 0 0 1^m 1 1 0
+APPLY RARE_B n:=m
+STEP 8
+END
+RULE RB3SS DIRECT
+P A 0 0 1110^s 1 1 1 0 0 1^m | 0 0 1
+Q A | 0 0 1110^s 1 1 1 0 0 1^m 1 1 0
+APPLY RARE_B n:=m
+STEP 2
+APPLY CHAINS s:=s
+STEP 2
+END
+RULE CHAINSF INDUCTION s
+P B 1 1 1 1 0 1110^s | 1
+Q B 1 1 1 1 0 | 1110^s 1
+BASE
+INDSTEP
+STEP 1
+APPLY CHAIN
+APPLY CHAINSF s:=s
+END
+RULE D1EP DIRECT
+P A 1 1 1 1 1^n 0 1110^s | 0 0 0 0
+Q A 1^n 0 0 0 | 0 0 1110^s 1 1 1 0
+STEP 6
+APPLY CHAINSF s:=s
+STEP 10
+END
+RULE D1RET DIRECT
+P A 1^n 0 0 0 | 0 0 1110^s 1 1 1 0
+Q A 1^n 1 1 | 0 0 1 1 0 1 0 1110^s
+STEP 21
+END
+RULE D1 DIRECT
+P A 1 1 1 1 1^n 0 1110^s | 0 0 0 0
+Q A 1^n 1 1 | 0 0 1 1 0 1 0 1110^s
+APPLY D1EP n:=n s:=s
+APPLY D1RET n:=n s:=s
+END
+RULE CUT DIRECT
+P A 0 0 1110^s | 0 0 0 0
+Q A | 0 0 1110^s 1 1 1 0
+STEP 6
+APPLY CHAINS s:=s
+STEP 2
+END
+# PUSH2: s consecutive raw reads of 2 (each an I(2) on a z = 1 level), i.e. the D3.3 carry chain:  | (0110)^s 0 0  ->  (1110)^s | 0 0  (the RA event)
+RULE PUSH2 INDUCTION s
+P A | 0 0 0110^s 0 0
+Q A 1110^s | 0 0 0 0
+BASE
+INDSTEP
+APPLY MAC_I n:=1
+APPLY PUSH2 s:=s
+END
+# DU-5 local: CUT on a frame 0^3 whose owner base ends in 1 (window: its last cell), then II1 (j = 0) = the owner's return:
+#   H 1^c 0^3 (1110)^s | 0 0 W  ->  H 1^(c-1) | 1 1 0 1 1 0 (1110)^s W     (owner returns c+1, word 10110 (1110)^s W)
+RULE CUT3R DIRECT
+P A 1 0 0 0 1110^s | 0 0 0 0
+Q A | 0 0 1 1 0 1 1 0 1110^s
+APPLY CUT s:=s
+APPLY MAC_II1 n:=0
+END
+# DU-5 from the start of phase 2 (frame 0^6 on the owner base): the a_3 tick Psi(tl X_2) with tl X_2 = (0110)^s 0 0 W
+# (s raw reads of 2, then the RA), CUT on the frame 0^3, owner's return.  Every s, every context.
+RULE DU5F DIRECT
+P A 1 0 0 0 0 0 0 | 0 0 1 0110^s 0 0
+Q A | 0 0 1 1 0 1 1 0 1 1 1 0 1110^s
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY PUSH2 s:=s
+APPLY CUT3R s:=s+1
+END
+# DW-1, b-tick source: phase 1 starts at  H 1^(c1) 0^3 | 1 (0110)^s 0 0 W  (c1 = n+1 >= 1); II0H j = 0, the I(2) merge
+# (face c = c1+3), s raw reads of 2, the RA, D1.  End: the owner's return test with j = c-2 = n+2, word 1010 (1110)^s W.
+RULE DW1B DIRECT
+P A 1 1^n 0 0 0 | 0 0 1 0110^s 0 0
+Q A 1^n 1 1 | 0 0 1 1 0 1 0 1110^s
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY PUSH2 s:=s
+APPLY D1 n:=n s:=s
+END
+# DW-1, DQ-D-shift source: the raw read of 1 on any base 1^n with X = 0 1 1 0 (0110)^s 0 0 W:  I(1), I(2) merge
+# (face c = n+6), s raw reads of 2, the RA, D1.  End: return test of Phi^(n+3)(2) with j = c-2 = n+4.
+RULE DW1S DIRECT
+P A 1^n | 0 0 0 1 0 0 1 1 0 0110^s 0 0
+Q A 1^n 1 1 1 1 | 0 0 1 1 0 1 0 1110^s
+APPLY MAC_I n:=0
+APPLY MAC_I n:=1
+APPLY PUSH2 s:=s
+APPLY D1 n:=n+2 s:=s
+END
+# DY-0, m = 2 (instance Y = D3.0 D3.0), on any stack Gamma (L window empty: Gamma is never read):
+#   Gamma | 0 1^6 0 1110 1110  ->  RB event  Gamma 111 0 0 1^2 | 1 0 1 0 1 1 1 0   (j = 3m-4 = 2, V = T_4(Y) = A(Y) = 1010 1110)
+RULE DY0M2 DIRECT
+P A | 0 0 0 1 1 1 1 1 1 0 1 1 1 0 1 1 1 0
+Q A 1 1 1 0 0 1 1 | 0 0 1 1 0 1 0 1 1 1 0
+APPLY MAC_I n:=5
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+END
+# DW-3, m = 2, every base b = n+1 >= 1 (b = 1 included: then the new 0^3 merges with the 0^z below), instance X = D3.0 D3.0:
+#   Phi^b(6, 1110 1110) = (b+9, A^4 X) = (b+9, 1110 1010), exactly one RB (RB4, face b+3).
+RULE DW3M2 DIRECT
+P A 0 1 1^n | 0 0 0 1 1 1 1 1 1 0 1 1 1 0 1 1 1 0
+Q A 0 1^n 1 1 1 1 1 1 1 1 | 0 0 1 1 1 1 0 1 0 1 0
+APPLY DY0M2
+APPLY RB4 n:=n m:=2
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_I n:=0
+APPLY MAC_II1 n:=3
+APPLY II0H n:=5
+APPLY MAC_I n:=6
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY II0H n:=2
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY MAC_II1 n:=2
+END
+# PUSH2Q: PUSH2 ending at a raw read of 3 followed by a 1 (the window carries the cells 0 111 0 1 so that the canonical
+# forms agree):  | (0110)^s 0 111 0 1  ->  (1110)^s | 0 111 0 1
+RULE PUSH2Q INDUCTION s
+P A | 0 0 0110^s 0 1 1 1 0 1
+Q A 1110^s | 0 0 0 1 1 1 0 1
+BASE
+INDSTEP
+APPLY MAC_I n:=1
+APPLY PUSH2Q s:=s
+END
+# DY1K0 copied verbatim from agFB_lemmas.rule; RB3C4S, RB3C4R copied verbatim from agDY_ep.rule
+RULE DY1K0 DIRECT
+P A 1 0 0 0 1110^s 1 1 1 0 0 1^m | 0 0 1
+Q A | 0 0 1 1 0 1 1 0 1110^s 0 1^m 1 1 0
+APPLY RB3SS s:=s m:=m
+APPLY MAC_II1 n:=0
+END
+RULE RB3C4S DIRECT
+P A 1 1 1 1 1^n 0 1110^s 1 1 1 0 0 1^m | 0 0 1
+Q A 1^n 0 0 0 | 0 0 1110^s 1 1 1 0 0 1^m 1 1 0
+APPLY RARE_B n:=m
+STEP 2
+APPLY CHAINSF s:=s
+STEP 10
+END
+RULE RB3C4R DIRECT
+P A 1 1 1 1 1^n 0 1110^s 1 1 1 0 0 1^m | 0 0 1
+Q A 1^n 1 1 | 0 0 1 1 0 1 0 1110^s 0 1^m 1 1 0
+APPLY RB3C4S n:=n s:=s m:=m
+APPLY D1RET n:=n s:=s
+END
+# DY-0, m = 3 (instance Y = D3.0 D3.0 D3.0), any stack Gamma:  Gamma | 0 1^9 0 Y  ->  RB event  Gamma 111 0 0 1^5 | 1 V,
+#   V = T_7(Y) = A^2(Y) = 11110 110 1110  (j = 3m-4 = 5)
+RULE DY0M3 DIRECT
+P A | 0 0 0 1 1 1 1 1 1 1 1 1 0 1 1 1 0 1 1 1 0 1 1 1 0
+Q A 1 1 1 0 0 1 1 1 1 1 | 0 0 1 1 1 1 1 0 1 1 0 1 1 1 0
+APPLY MAC_I n:=8
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY II0H n:=2
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_I n:=0
+APPLY MAC_II1 n:=3
+END
+# DW-3, m = 3, every base b = n+1 >= 1, instance X = D3.0 D3.0 D3.0:
+#   Phi^b(9, X) = (b+12, A^8 X) = (b+12, 1110 11110 110), exactly one RB (RB4, face b+3).
+RULE DW3M3 DIRECT
+P A 0 1 1^n | 0 0 0 1 1 1 1 1 1 1 1 1 0 1 1 1 0 1 1 1 0 1 1 1 0
+Q A 0 1^n 1 1 1 1 1 1 1 1 1 1 1 | 0 0 1 1 1 1 0 1 1 1 1 0 1 1 0
+APPLY DY0M3
+APPLY RB4 n:=n m:=5
+APPLY MAC_I n:=6
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY II0H n:=2
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY MAC_II1 n:=2
+APPLY II0H n:=8
+APPLY MAC_I n:=9
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY II0H n:=2
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_I n:=0
+APPLY MAC_II1 n:=3
+APPLY II0H n:=5
+APPLY MAC_I n:=6
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY II0H n:=2
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_I n:=1
+APPLY MAC_I n:=0
+APPLY MAC_II1 n:=3
+APPLY MAC_II1 n:=2
+END
+# DY-1, K = 2 (frame 0^9 on an owner base ending in 1), sigma = s+1 >= 1, every s, m:
+#   the owner returns (c+1, 1^6 0 T_7(R_sigma)) = (c+1, 1^6 0 11110 110 (1110)^s 0 1^(m+2) 0 R')
+RULE DY1K2 DIRECT
+P A 1 0 0 0 0 0 0 0 0 0 1110^s 1 1 1 0 1 1 1 0 0 1^m | 0 0 1
+Q A | 0 0 1 1 1 1 1 1 1 0 1 1 1 1 0 1 1 0 1110^s 0 1^m 1 1 0
+APPLY RB3SS s:=s+1 m:=m
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY II0H n:=2
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_I n:=0
+APPLY MAC_II1 n:=3
+APPLY MAC_II1 n:=5
+END
+# DY-1 from the tick (exit S): the Omega_3.0 tick on an a_3 tick.  Phase 2 starts at  H 1^c 0^6 | 1 (0110)^s 0 111 0 Y
+# (Y starting with 1): II0H, the a_3 push 1110 on the frame 0^3, s raw reads of 2, the raw read of q = 3 (= DY-0, m = 1: I(3),
+# RB at once), RB3SS, II1: the frame owner returns (c+1, 1 0 1 1 0 (1110)^s 1 1 1 0 0 1 1 0 tl Y).  Every s, every c >= 1.
+RULE DY1T DIRECT
+P A 1 0 0 0 0 0 0 | 0 0 1 0110^s 0 1 1 1 0 1
+Q A | 0 0 1 1 0 1 1 0 1110^s 1 1 1 0 0 1 1 0
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY PUSH2Q s:=s
+APPLY MAC_I n:=2
+APPLY DY1K0 s:=s+1 m:=0
+END
+# DY-2 from the tick (exit C): the Omega_3.0 tick on a b tick.  Phase 1 starts at  H 1^(n+1) 0^3 | 1 (0110)^s 0 111 0 Y:
+# II0H, the I(2) merge (face e = n+4), s raw reads of 2, the raw read of 3 (I(3), RB at once), RB3C4R.  The owner returns
+# (e, 1010 (1110)^s 0 1 1 0 tl Y)   (value e = one less than the law e+1: the defect).  Every s, every e >= 4.
+RULE DY2T DIRECT
+P A 1 1^n 0 0 0 | 0 0 1 0110^s 0 1 1 1 0 1
+Q A 1^n 1 1 | 0 0 1 1 0 1 0 1110^s 0 1 1 0
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY PUSH2Q s:=s
+APPLY MAC_I n:=2
+APPLY RB3C4R n:=n s:=s m:=0
+END
+# DY-3 prefix, every base n, every u and every rest:  A(D3.1b . D_u.0 . r') evaluated as T_4 = Phi^n(4, .):  I(4), II0H, the
+# I(2) merge, the raw read of 1 (I(1)) reach the start of Phi^3(u, enc r') on the z = 1 level  0 1^(n+6) 0  (DQ-D second case).
+RULE DY3P DIRECT
+P A 0 1^n | 0 0 0 1 1 1 1 0 1 0 1 0 0 1
+Q A 0 1^n 1 1 1 1 1 1 0 1 1 1 | 0 0 0 1
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_I n:=0
+END
+# DY-3, D3.3 follower (instance r' = D3.0), every base:  A(D3.1b D3.3 D3.0) = A(1010 0110 110) = 1^6 0 1010 = D4.1 A(D3.0)
+RULE DY3C DIRECT
+P A 0 1^n | 0 0 0 1 1 1 1 0 1 0 1 0 0 1 1 0 1 1 0
+Q A 0 1^n 1 1 1 1 1 | 0 0 1 1 1 1 1 1 1 0 1 0 1 0
+APPLY DY3P
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY MAC_II1 n:=5
+END
