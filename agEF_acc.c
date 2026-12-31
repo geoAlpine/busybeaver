@@ -1,0 +1,314 @@
+/* agEF_acc.c (agent EF, 2026-12-31): accelerated simulator for F06 = 1RB0LD_1LC1RE_1LF0RA_1LA1LD_1RC0RE_---1LC.
+ *
+ * The tape is kept explicitly (a few thousand cells), the time T is a big integer.  Two kinds of segments:
+ *  - EXPLICIT: plain table steps.  Every E0 is checked against the H' pattern 1101?0 (and F0 = halt).
+ *  - TOKEN: the region [cL,b) is the counter C (aligned 00/11 pairs, LSB at (b-2,b-1)) and [b,z) is a word of
+ *    even tokens tau_1..tau_m (widths 4..10, AGDV §3.1: G(0)=0 1 0 1^{2k+1}, G(1)=0 1^{2k+3}, R-nodes 1011+k pairs).
+ *    The head moves between them only through the certified interfaces (call = E onto u_j, return = D onto z_j-1
+ *    with c(z_j)=0).  The token automata (agDV_tokens.rule, RULES OK 23) and Lemma CI (CID) give, per edge:
+ *       L0 left call -> exit R, w steps;  R ctr r<P-1 return -> exit R, 4*t1(r)+3;  R ctr P-1 return -> exit L, w;
+ *       L1 left call -> exit L, 5 steps;  C return at value c<2^d-1 -> CI, 4*t1(c)+3 steps, E onto b.
+ *    These are applied in batches (closed forms with popcounts), so 2^k loops cost O(k) work.
+ *  Switches: a token segment ends at a bottom call (head onto z in E; L-words found at z are first absorbed) or at
+ *  a C overflow (return into C when C is all 11).  An explicit segment hands back at a contract return
+ *  (left move z->z-1 in D with c(z)=0); a non-contract left move off z dissolves tau_m into explicit cells;
+ *  a right move onto b in E (C invalid, head left of U) is a core start; with no U and no C, any right move in E
+ *  onto x with c(x)=0, a pair at (x-2,x-1) and an L-word at x starts a new C|U.
+ *  Token cells never extend beyond hi-13, so AGDS's tail window [hi-12,hi] is always explicit.
+ *
+ * Usage: agEF_acc MAXEPOCH LIMIT_EXPLICIT CKLIMIT CKEVERY [flags]
+ *   stops after the prefix count a reaches MAXEPOCH+1 (or the explicit-step budget is used up)
+ *   CK lines (time, hash) for every CKEVERY-th segment switch with T <= CKLIMIT (for agEF_chk).
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include <time.h>
+
+/* ---------------- big integers (unsigned) ---------------- */
+#define NL 96
+typedef struct { uint64_t w[NL]; } bn;
+static int NLU=NL; /* limbs in use; every operation checks for carry out of limb NLU-1 and aborts */
+static void bz(bn*a){ memset(a,0,sizeof *a); }
+static void bset(bn*a,uint64_t v){ bz(a); a->w[0]=v; }
+static int bisz(const bn*a){ for(int i=0;i<NLU;i++) if(a->w[i]) return 0; return 1; }
+static int bncmp(const bn*a,const bn*b){ for(int i=NLU-1;i>=0;i--){ if(a->w[i]!=b->w[i]) return a->w[i]<b->w[i]?-1:1; } return 0; }
+static void badd(bn*a,const bn*b){ unsigned __int128 c=0; for(int i=0;i<NLU;i++){ c+=(unsigned __int128)a->w[i]+b->w[i]; a->w[i]=(uint64_t)c; c>>=64; } if(c){fprintf(stderr,"bn overflow\n");exit(3);} }
+static void baddu(bn*a,uint64_t v){ bn t; bset(&t,v); badd(a,&t); }
+static void bsub(bn*a,const bn*b){ unsigned __int128 br=0; for(int i=0;i<NLU;i++){ unsigned __int128 x=(unsigned __int128)a->w[i]-b->w[i]-br; a->w[i]=(uint64_t)x; br=(x>>64)?1:0; } if(br){fprintf(stderr,"bn underflow\n");exit(3);} }
+static void bsubu(bn*a,uint64_t v){ bn t; bset(&t,v); bsub(a,&t); }
+static void bshl(bn*a,int k){ if(!k) return; if(a->w[NLU-1]>>(64-k)){fprintf(stderr,"bn shl overflow\n");exit(3);} for(int i=NLU-1;i>0;i--) a->w[i]=(a->w[i]<<k)|(a->w[i-1]>>(64-k)); a->w[0]<<=k; }
+static void bshr(bn*a,int k){ if(!k) return; for(int i=0;i<NLU-1;i++) a->w[i]=(a->w[i]>>k)|(a->w[i+1]<<(64-k)); a->w[NLU-1]>>=k; }
+static void bmulu(bn*a,uint64_t v){ unsigned __int128 c=0; for(int i=0;i<NLU;i++){ c+=(unsigned __int128)a->w[i]*v; a->w[i]=(uint64_t)c; c>>=64; } if(c){fprintf(stderr,"bn mul overflow\n");exit(3);} }
+static int bpop(const bn*a){ int p=0; for(int i=0;i<NLU;i++) p+=__builtin_popcountll(a->w[i]); return p; }
+static int bbit(const bn*a,int i){ return (a->w[i>>6]>>(i&63))&1; }
+static void bpow2(bn*a,int d){ bz(a); if(d>=NLU*64){fprintf(stderr,"bn pow2 overflow\n");exit(3);} a->w[d>>6]=1ULL<<(d&63); }
+static int bt1(const bn*a){ int r=0; for(int i=0;i<NLU;i++){ if(a->w[i]==~0ULL){ r+=64; continue; } r+=__builtin_ctzll(~a->w[i]); break; } return r; }
+static int bbits(const bn*a){ for(int i=NLU-1;i>=0;i--) if(a->w[i]) return i*64+64-__builtin_clzll(a->w[i]); return 0; }
+static void bstr(const bn*a,char*out){ bn t=*a; char buf[2000]; int n=0; if(bisz(&t)){strcpy(out,"0");return;}
+  while(!bisz(&t)){ unsigned __int128 r=0; for(int i=NLU-1;i>=0;i--){ r=(r<<64)|t.w[i]; t.w[i]=(uint64_t)(r/10000000000000000000ULL); r%=10000000000000000000ULL; }
+    uint64_t rr=(uint64_t)r; for(int j=0;j<19;j++){ buf[n++]='0'+rr%10; rr/=10; } }
+  while(n>1&&buf[n-1]=='0') n--; for(int i=0;i<n;i++) out[i]=buf[n-1-i]; out[n]=0; }
+static uint64_t blow(const bn*a){ return a->w[0]; }
+static int bfits(const bn*a){ for(int i=1;i<NLU;i++) if(a->w[i]) return 0; return 1; }
+/* T += k*v */
+static void baddmul(bn*T,const bn*k,uint64_t v){ bn t=*k; bmulu(&t,v); badd(T,&t); }
+/* sum_{x=c}^{c+n-1} (4 t1(x)+3) = 7n + 4pop(c) - 4pop(c+n) */
+static void ci_cost(bn*T,const bn*c,const bn*n){ bn e=*c; badd(&e,n); baddmul(T,n,7); baddu(T,4ULL*bpop(c)); bn p; bset(&p,4ULL*bpop(&e)); bsub(T,&p); }
+
+/* ---------------- machine ---------------- */
+static const int WT[6][2]={{1,0},{1,1},{1,0},{1,1},{1,0},{-1,1}};
+static const int MV[6][2]={{1,-1},{-1,1},{-1,1},{-1,-1},{1,1},{0,-1}};
+static const int NX[6][2]={{1,3},{2,4},{5,0},{0,3},{2,4},{-1,2}};
+enum{SA,SB,SC,SD,SE,SF};
+#define TSZ (1<<21)
+#define ORG (TSZ/2)
+static unsigned char tp[TSZ];
+static int H=ORG,S=SA; static int lo=ORG,hi=ORG;
+static bn T;                   /* exact time */
+static uint64_t texp=0;        /* explicit steps not yet added to T */
+static uint64_t nexp_total=0;  /* total explicit steps */
+
+/* C */
+static int Cvalid=0,b=0,d=0; static bn cval;
+/* tokens 1..m */
+#define MAXT 6000
+static int m=0,z=0; static int tu[MAXT+2],tk[MAXT+2],todd[MAXT+2]; static uint64_t ts[MAXT+2];
+/* even token (todd=0): width 2k+4, P=2^k, L-states 0=0 1 0 1^{2k+1}, 1=0 1^{2k+3}; R: 1011+k pairs.
+   odd token (todd=1, k>=2): width 2k+3, P=2^{k-1}, L-states 0=0 1 0 1^{2k}, 1=0 1^{2k+2}, 2=0 1 1 0 1^{2k-1} (a call into state 2 = stop);
+   R: 10110+(k-1) pairs. */
+#define KMAX 40
+static bn Aa[MAXT+3];
+
+static int tw(int i){ return todd[i]?2*tk[i]+3:2*tk[i]+4; }
+static int tlg(int i){ return todd[i]?tk[i]-1:tk[i]; }
+static uint64_t tP(int i){ return 1ULL<<tlg(i); }
+static int ODD=1;
+static int parse_L(int x,int*k,int*bit,int*odd){
+  if(tp[x]!=0||tp[x+1]!=1) return 0;
+  if(tp[x+2]==0){ int r=0; while(r<2*KMAX+5&&tp[x+3+r]) r++; if(r>2*KMAX+1) return 0;
+    if(r&1){ *k=(r-1)/2; *bit=0; *odd=0; return r+3; }
+    if(ODD&&r>=4){ *k=r/2; *bit=0; *odd=1; return r+3; } return 0; }
+  int r=0; while(r<2*KMAX+7&&tp[x+1+r]) r++; if(r>2*KMAX+3) return 0;
+  if(r&1){ if(r<3) return 0; *k=(r-3)/2; *bit=1; *odd=0; return r+1; }
+  if(ODD&&r>=6){ *k=(r-2)/2; *bit=1; *odd=1; return r+1; } return 0; }
+static void parse_C(void){ d=0; bz(&cval);
+  while(d<NL*64-200){ int p=b-2*d-2; if(p<2||p<lo) break; if(tp[p]!=tp[p+1]) break; if(tp[p]) cval.w[d>>6]|=1ULL<<(d&63); d++; } }
+static void write_token(int i,int Rside){ int u=tu[i],w=tw(i),q=tlg(i);
+  if(!Rside){ for(int y=u;y<u+w;y++) tp[y]=1; tp[u]=0;
+    if(ts[i]==0) tp[u+2]=0; else if(ts[i]==2) tp[u+3]=0; }
+  else { tp[u]=1;tp[u+1]=0;tp[u+2]=1;tp[u+3]=1; int o=u+4; if(todd[i]) tp[o++]=0;
+    for(int j=0;j<q;j++){ int bit=(int)((ts[i]>>(q-1-j))&1); tp[o+2*j]=bit; tp[o+1+2*j]=bit; } } }
+static void materialize(int lev){ /* tokens < lev are R-side */
+  if(Cvalid) for(int i=0;i<d;i++){ int bit=bbit(&cval,i); tp[b-2*i-2]=bit; tp[b-2*i-1]=bit; }
+  for(int i=1;i<=m;i++) write_token(i,i<lev); }
+
+/* ---------------- logging ---------------- */
+static uint64_t CKLIMIT=0; static long CKEVERY=1; static long nswitch=0;
+static uint64_t hash_tape(void){ uint64_t h=1469598103934665603ULL; int a=lo-5,e=hi+5; while(a<e&&!tp[a]) a++; while(e>a&&!tp[e]) e--;
+  h^=(uint64_t)(a-ORG)+1000000; h*=1099511628211ULL; for(int y=a;y<=e;y++){ h^=tp[y]; h*=1099511628211ULL; }
+  h^=(uint64_t)(H-ORG)+7777777; h*=1099511628211ULL; h^=(uint64_t)S; h*=1099511628211ULL; return h; }
+static void ck(const char*why){ nswitch++; if(CKEVERY<=0||nswitch%CKEVERY) return; bn tt=T; baddu(&tt,texp); if(!bfits(&tt)||blow(&tt)>CKLIMIT) return;
+  printf("CK %llu %016llx %s\n",(unsigned long long)blow(&tt),(unsigned long long)hash_tape(),why); }
+static char sbuf[4000];
+static const char* tstr(void){ bn tt=T; baddu(&tt,texp); bstr(&tt,sbuf); return sbuf; }
+
+/* statistics per epoch */
+static int epoch_a=0; static int invisit=0,vw=0; /* prefix count at the last overflow */
+static long n_stop=0,n_batch=0,n_aops=0; static long n_lext=0,n_ovf=0,n_diss=0,n_core=0,n_gen=0,n_bot=0,n_ret=0,n_start=0,n_k2=0,n_visit=0,n_es_bad=0,n_e0=0,n_cdiss=0,n_absorb=0;
+
+/* AGDS tail-visit table */
+static const char* TVW[10]={"1111010110101","1110111010101","0111011110101","0101011110101","0111010110101",
+  "0101010110101","1101101010101","0101101010101","1101001010101","0101001010101"};
+static const int TVS[10]={SE,SE,SE,SE,SE,SE,SA,SA,SA,SA};
+
+static int count_prefix(void){ /* number of 11010 blocks right after the left junk, read from the left end */
+  int y=lo; while(y<hi&&!tp[y]) y++; /* first 1 */
+  /* observed left end: 1 0 1 0 (11010)^a ...; count from y */
+  int a=0; int p=y; if(tp[p]==1&&tp[p+1]==0&&tp[p+2]==1&&tp[p+3]==0) p+=4;
+  while(tp[p]==1&&tp[p+1]==1&&tp[p+2]==0&&tp[p+3]==1&&tp[p+4]==0){ a++; p+=5; } return a; }
+
+static void dump_tape(const char*tag){ printf("%s t=%s lo=%d b=%d z=%d m=%d d=%d H=%d S=%c : ",tag,tstr(),lo-ORG,b-ORG,z-ORG,m,d,H-ORG,'A'+S);
+  int a=lo, e=hi; for(int y=a;y<=e;y++){ if(y==H) putchar('['); putchar('0'+tp[y]); } putchar('\n'); }
+
+/* ---------------- token mode ---------------- */
+enum{EV_CALL,EV_RET};
+/* returns: 0 = went explicit */
+static int verbose=0;
+static uint64_t S0i(int i){ uint64_t P=tP(i), w=tw(i); return 2*w+7*(P-1)-4*tlg(i); }
+
+/* X complete calls into the single token i (no stop inside); returns the number of calls it makes to the right */
+static void tok_calls(int i,bn*X){ if(bisz(X)) return;
+  if(!todd[i]){ bn n0=*X; if(ts[i]==0){ baddu(&n0,1); } bshr(&n0,1); bn n1=*X; bsub(&n1,&n0);
+    baddmul(&T,&n0,S0i(i)); baddmul(&T,&n1,5); ts[i]^=(X->w[0]&1); *X=n0; bshl(X,tk[i]); return; }
+  if(!bfits(X)||blow(X)>2){ fprintf(stderr,"odd token over-called\n"); exit(4);} uint64_t x=blow(X);
+  if(ts[i]==1){ baddu(&T,5); ts[i]=0; x--; } else if(ts[i]==2){ fprintf(stderr,"odd L2 called\n"); exit(4);} 
+  if(x==0){ bz(X); return; } if(x>1||ts[i]!=0){ fprintf(stderr,"odd token over-called 2\n"); exit(4);} 
+  baddu(&T,S0i(i)); ts[i]=2; bset(X,tP(i)); }
+static void complete_batch(int j,const bn*Xin){ bn X=*Xin;
+  for(int i=j;i<=m;i++){ if(bisz(&X)) return; tok_calls(i,&X); }
+  if(!bisz(&X)){ fprintf(stderr,"complete_batch reached bottom\n"); exit(4);} }
+
+static long n_iter=0; static int Avalid=0; static long n_desc=0;
+static void fA(int i){
+  if(!todd[i]){ bn g=Aa[i+1]; baddu(&g,(1ULL<<tk[i])-1); bshr(&g,tk[i]); bshl(&g,1); if(ts[i]==0) bsubu(&g,1); Aa[i]=g; return; }
+  if(ts[i]==2){ bset(&Aa[i],1); return; }
+  bn Pp; bset(&Pp,tP(i)); int fits = bncmp(&Aa[i+1],&Pp)<=0;  /* stop below within the first round, or at this token's L2 */
+  bset(&Aa[i], (fits?1:2) + (ts[i]==1?1:0)); }
+static int bnlimbs(const bn*a){ for(int i=NL-1;i>=0;i--) if(a->w[i]) return i+1; return 0; }
+static void token_mode(int ev,int j){
+  Avalid=m+2;
+  { int L=2*bnlimbs(&T)+d/64+6; NLU = L<NL?L:NL; }
+  for(;;){ if(verbose&&++n_iter%300000==0){ printf("ITER ev=%d j=%d m=%d d=%d T=%s ts:",ev,j,m,d,tstr()); for(int i=1;i<=m;i++) printf(" %d/%llu",tk[i],(unsigned long long)ts[i]); printf("\n"); fflush(stdout);} 
+    if(ev==EV_CALL){
+      if(j==m+1){ int ab=0; for(;;){ int k,bit,w,od; if(m>=MAXT) break; w=parse_L(z,&k,&bit,&od); if(!w) break; if(z+w-1>hi-13) break; m++; tu[m]=z; tk[m]=k; ts[m]=bit; todd[m]=od; z+=w; ab++; }
+        if(!ab){ n_bot++; materialize(m+1); H=z; S=SE; ck("bot"); return; } n_absorb+=ab; Avalid=m+2; }
+      n_batch++; n_aops+=m-j+1;
+      /* A_j = index of the call into j (from now) that contains the next stop; kept incrementally (Avalid) */
+      if(Avalid>m+1||Avalid<j){ Avalid=m+1; }
+      bset(&Aa[m+1],1);
+      for(int i=Avalid-1;i>=j;i--) fA(i);
+      Avalid=j;
+      bn Cap=Aa[j]; bsubu(&Cap,1);
+      bn rem; if(j==1){ bpow2(&rem,d); bsub(&rem,&cval); } else bset(&rem,tP(j-1)-ts[j-1]);
+      if(bncmp(&rem,&Cap)<=0){
+        complete_batch(j,&rem); bsub(&Aa[j],&rem);
+        bn n=rem; bsubu(&n,1);
+        if(j==1){ ci_cost(&T,&cval,&n); badd(&cval,&n); }
+        else { bn c; bset(&c,ts[j-1]); ci_cost(&T,&c,&n); ts[j-1]+=blow(&n); }
+        ev=EV_RET; j=j-1; continue;
+      } else {
+        bn n=Cap;
+        if(j==1){ ci_cost(&T,&cval,&n); badd(&cval,&n); }
+        else { bn c; bset(&c,ts[j-1]); ci_cost(&T,&c,&n); ts[j-1]+=blow(&n); }
+        { bn keep=Aa[j]; bset(&Aa[m+1],1); for(int i=m;i>=j;i--) fA(i); if(bncmp(&keep,&Aa[j])){ fprintf(stderr,"incremental A mismatch\n"); exit(4);} n_desc++; }
+        Avalid=m+2;
+        int stop=m+1;
+        for(int i=j;i<=m;i++){ bn nc=Aa[i]; bsubu(&nc,1); bn X=nc; uint64_t ts0=ts[i]; tok_calls(i,&X); /* complete calls first */
+          if(todd[i]&&ts[i]==2){ stop=i; if(!bisz(&X)) complete_batch(i+1,&X); break; }
+          if(ts[i]!=0){ fprintf(stderr,"descent parity\n"); exit(4);} 
+          bn n0; if(!todd[i]){ n0=nc; if(ts0==0) baddu(&n0,1); bshr(&n0,1); bshl(&n0,tk[i]); } else bz(&n0);  /* calls already made to the right */
+          bn rr=Aa[i+1]; bsub(&rr,&n0); if(!bfits(&rr)||blow(&rr)<1||blow(&rr)>tP(i)){ fprintf(stderr,"descent r\n"); exit(4);} 
+          uint64_t rv=blow(&rr); baddu(&T,(uint64_t)tw(i)+7*(rv-1)); bsubu(&T,4ULL*__builtin_popcountll(rv-1)); ts[i]=rv-1; }
+        if(stop<=m){ n_stop++; materialize(stop); m=stop-1; z=tu[stop]; }
+        ev=EV_CALL; j=m+1; continue;
+      }
+    } else { /* RET into level j */
+      if(j==0){ bn full; bpow2(&full,d); bsubu(&full,1);
+        if(bncmp(&cval,&full)==0&&d>=1&&d-1<=KMAX&&m<MAXT&&tp[b-2*d-2]==1&&tp[b-2*d-1]==0){
+          /* left extension: [b-2d-2,b) = 1 0 (11)^d is an R-node of width 2d+2 in its last counter state */
+          for(int i=m;i>=1;i--){ tu[i+1]=tu[i]; tk[i+1]=tk[i]; ts[i+1]=ts[i]; todd[i+1]=todd[i]; } m++;
+          tu[1]=b-2*d-2; tk[1]=d-1; todd[1]=0; ts[1]=(1ULL<<(d-1))-1; b=tu[1]; parse_C(); n_lext++; Avalid=m+2; ev=EV_RET; j=1; continue; }
+        if(bncmp(&cval,&full)==0){ n_ovf++; materialize(1); H=b-1; S=SD; Cvalid=0; ck("ovf"); return; }
+        int r=bt1(&cval); baddu(&T,4ULL*r+3); baddu(&cval,1); ev=EV_CALL; j=1; continue; }
+      uint64_t P=tP(j);
+      if(ts[j]<P-1){ baddu(&T,4ULL*__builtin_ctzll(~ts[j])+3); ts[j]++; ev=EV_CALL; j=j+1; continue; }
+      baddu(&T,tw(j)); ts[j]=todd[j]?2:1; ev=EV_RET; j=j-1; continue;
+    }
+  }
+}
+
+static char segdump[20000]; static int seg_reset=1; static uint64_t seg0=0; static int segH=0,segS=0; static uint64_t SEGMIN=1000000;
+#define SEG(w) do{ uint64_t L=nexp_total-seg0; if(L>=SEGMIN){ printf("SEG len=%llu from H-b=%d S=%c to H-b=%d (%s) m=%d d=%d z-b=%d hi-b=%d t=%.3e\n",(unsigned long long)L,segH-b,'A'+segS,H-b,w,m,d,z-b,hi-b,0.0); dump_tape("SEGT"); printf("TOKS"); for(int i=1;i<=m;i++) printf(" %d:%d/%llu",tu[i]-b,tk[i],(unsigned long long)ts[i]); printf("\n"); printf("SEGSTART %s\n",segdump); } }while(0)
+static void flushT(void){ baddu(&T,texp); texp=0; }
+
+
+#ifdef UNIT
+/* unit test of the token-mode jumps against plain table steps on random configurations:
+   C (d random pairs) | tokens (random widths 4..2*UK+4) with tokens < j R-side (random counters), >= j L-side,
+   head at a call into j (E at u_j) or at a return into j (D at z_j - 1); zeros right of z.
+   token_mode() runs until the bottom call or a C overflow; the plain machine runs the same number of steps
+   from a copy of the start tape; tape, head and state must agree. */
+static unsigned char cp0[TSZ];
+static uint64_t rs=88172645463325252ULL; static uint64_t rnd(void){ rs^=rs<<13; rs^=rs>>7; rs^=rs<<17; return rs; }
+int main(int argc,char**argv){ CKEVERY=0; if(getenv("NOODD")) ODD=0; long N=atol(argv[1]); int UK=atoi(argv[2]); int MM=atoi(argv[3]); rs+=atol(argv[4]); long bad=0,nb=0,no=0; uint64_t totsteps=0;
+  for(long it=0;it<N;it++){
+    memset(tp+ORG-4000,0,12000);
+    b=ORG; d=1+rnd()%8; bz(&cval); for(int i=0;i<d;i++) if(rnd()&1) cval.w[0]|=1ULL<<i; Cvalid=1;
+    m=1+rnd()%MM; int u=b; int j=1+rnd()%(m+1); if(j>m) j=m+1;
+    for(int i=1;i<=m;i++){ tu[i]=u; tk[i]=(rnd()%4==0)? rnd()%(UK+1) : 0; if(tk[i]>UK) tk[i]=UK; todd[i]=0; if(ODD&&rnd()%5==0){ todd[i]=1; if(tk[i]<2) tk[i]=2; } u+=tw(i);
+      if(i<j) ts[i]=rnd()%tP(i); else ts[i]=todd[i]? rnd()%3 : (rnd()&1); }
+    z=u; lo=b-2*d-60; hi=z+40; materialize(j);
+    if(rnd()&1){ int p=b-2*d-2; tp[p]=1; tp[p+1]=0; int d2=rnd()%10; for(int i=0;i<d2;i++){ int bit=rnd()&1; tp[p-2-2*i]=bit; tp[p-1-2*i]=bit; } if(rnd()&1){ tp[p-2-2*d2]=1; tp[p-1-2*d2]=0; tp[p-3-2*d2]=1; tp[p-4-2*d2]=1; } }
+    int ev; int jj;
+    if(rnd()&1 || j==1){ ev=EV_CALL; jj=j; H=(j<=m)?tu[j]:z; S=SE; if(j==m+1){ /* bottom call: start as return instead */ ev=EV_RET; jj=m; H=z-1; S=SD; materialize(m+1); } }
+    else { ev=EV_RET; jj=j-1; H=(j<=m?tu[j]:z)-1; S=SD; }
+    if(ev==EV_RET && jj>=1){ /* a return into an R-side token: its counter must be the state it is in */ }
+    memcpy(cp0+ORG-4000,tp+ORG-4000,12000); int H0=H,S0s=S;
+    bz(&T); texp=0; token_mode(ev,jj); if(!bfits(&T)){ continue; }
+    uint64_t steps=blow(&T); if(steps>20000000ULL){ continue; }
+    if(H==z) nb++; else no++;
+    /* plain run */
+    static unsigned char tq[TSZ]; memcpy(tq+ORG-4000,cp0+ORG-4000,12000); int h=H0,s=S0s; int halted=0;
+    for(uint64_t t=0;t<steps;t++){ int r=tq[h]; if(s==SF&&r==0){halted=1;break;} tq[h]=WT[s][r]; h+=MV[s][r]; s=NX[s][r]; if(h<ORG-3900||h>ORG+7900){halted=2;break;} }
+    totsteps+=steps;
+    if(halted||h!=H||s!=S||memcmp(tq+ORG-4000,tp+ORG-4000,12000)){ bad++; if(bad<5) printf("BAD it=%ld ev=%d j=%d m=%d d=%d steps=%llu halted=%d h=%d/%d s=%d/%d\n",it,ev,jj,m,d,(unsigned long long)steps,halted,h-ORG,H-ORG,s,S); }
+  }
+  printf("UNIT N=%ld bad=%ld bottomcalls=%ld overflows=%ld plainsteps=%llu\n",N,bad,nb,no,(unsigned long long)totsteps); return 0; }
+#else
+int main(int argc,char**argv){
+  if(getenv("NOODD")) ODD=0;
+  int MAXEPOCH=atoi(argv[1]); uint64_t LIMX=strtoull(argv[2],0,10); CKLIMIT=strtoull(argv[3],0,10); CKEVERY=atol(argv[4]);
+  int DUMPSTART = argc>5 ? atoi(argv[5]) : 0;
+  bz(&T);
+  int last_a=0; int seen_start_this_epoch=0;
+  const char*SAVE=argc>6?argv[6]:NULL; const char*LOAD=argc>7?argv[7]:NULL; int resumed=0;
+  #define SV(x) fwrite(&(x),sizeof(x),1,f)
+  #define LD(x) if(fread(&(x),sizeof(x),1,f)!=1){printf("bad state file\n");return 2;}
+  if(LOAD){ FILE*f=fopen(LOAD,"rb"); if(!f){printf("no state file\n");return 2;}
+    if(fread(tp,1,TSZ,f)!=TSZ){printf("bad state file\n");return 2;} LD(lo);LD(hi);LD(H);LD(S);LD(T);LD(nexp_total);LD(last_a);LD(seen_start_this_epoch);LD(invisit);LD(vw);LD(b);LD(d);LD(cval);LD(Cvalid);LD(m);LD(z);
+    LD(n_ovf);LD(n_diss);LD(n_cdiss);LD(n_core);LD(n_gen);LD(n_bot);LD(n_ret);LD(n_absorb);LD(n_start);LD(n_k2);LD(n_visit);LD(n_es_bad);LD(n_e0);LD(n_lext);LD(n_stop);LD(n_batch);LD(n_aops); if((fread(tu,sizeof tu,1,f)!=1||fread(tk,sizeof tk,1,f)!=1||fread(todd,sizeof todd,1,f)!=1||fread(ts,sizeof ts,1,f)!=1)&&m>0){printf("bad state file\n");return 2;}
+    fclose(f); resumed=1; printf("RESUMED a=%d t=%s\n",last_a,tstr()); }
+  int resumed_now=0, epoch_just=0; double lastsave=0, saveint=getenv("SAVEINT")?atof(getenv("SAVEINT")):60;
+  if(resumed){ resumed_now=1; flushT(); token_mode(EV_CALL,1); seg_reset=1; }
+  for(;;){
+    if(seg_reset){ seg0=nexp_total; segH=H; segS=S; seg_reset=0; { int n=0; for(int y=b-20;y<=hi&&n<19990;y++){ if(y==H) segdump[n++]='|'; if(y==z) segdump[n++]='#'; segdump[n++]='0'+tp[y]; } segdump[n]=0; } }
+    /* explicit step */
+    int r=tp[H];
+    if(S==SF&&r==0){ flushT(); printf("HALT t=%s\n",tstr()); return 0; }
+    if(S==SE&&r==0){ n_e0++;
+      if(tp[H+1]==1&&tp[H+2]==1&&tp[H+3]==0&&tp[H+4]==1&&tp[H+6]==0){ flushT(); printf("HPRIME-VIOLATION t=%s e=%d\n",tstr(),H-ORG); dump_tape("HV"); return 0; }
+      if(tp[H+1]&&tp[H+2]){ int k=0; while(tp[H+1+k]) k++;
+        if(!(k&1)){ if(k==2) n_k2++;
+          if((k==4||k==6||k==8)&&hi-H>12){ n_start++; if(!seen_start_this_epoch){ seen_start_this_epoch=1; flushT(); printf("FIRSTSTART a=%d k=%d t=%s f-b=%d m=%d d=%d hi-f=%d\n",last_a,k,tstr(),H-b,m,d,hi-H); if(DUMPSTART) dump_tape("ST"); } } } } }
+    int ph=H, w=WT[S][r];
+    tp[H]=(unsigned char)w; H+=MV[S][r]; S=NX[S][r]; texp++; nexp_total++;
+    if(H<lo){ lo=H; if(lo<100){printf("tape left\n");return 1;} }
+    if(H>hi){ hi=H; if(hi>TSZ-100){printf("tape right\n");return 1;} }
+    if(nexp_total>LIMX){ flushT(); printf("EXPLICIT BUDGET t=%s\n",tstr()); break; }
+    /* tail visit */
+    if(invisit&&ph==vw&&H==vw-1) invisit=0;
+    if(!invisit&&H==ph+1&&H==hi-12){ invisit=1; vw=H; n_visit++; char wbuf[14]; for(int i=0;i<13;i++) wbuf[i]='0'+tp[H+i]; wbuf[13]=0; int ok=0;
+      for(int v=0;v<10;v++) if(!strcmp(wbuf,TVW[v])){ ok=(TVS[v]==S)?v+1:-(v+1); break; }
+      if(ok<=0){ n_es_bad++; flushT(); printf("VISIT-NOT-ES t=%s state=%c window=%s code=%d\n",tstr(),'A'+S,wbuf,ok); }
+      else if(verbose) { flushT(); printf("VISIT TV%d t=%s\n",ok,tstr()); } }
+    /* switches */
+    if(m>0&&ph==z&&H==z-1){
+      if(S==SD&&tp[z]==0){ if(!Cvalid){fprintf(stderr,"RET with C invalid\n");return 5;} flushT(); n_ret++; ck("ret"); SEG("ret"); token_mode(EV_RET,m); seg_reset=1; continue; }
+      n_diss++; m--; z=tu[m+1]; continue; }
+    if(m==0&&Cvalid&&ph==b&&H==b-1){
+      if(S==SD&&tp[b]==0){ flushT(); n_ret++; ck("ret0"); SEG("ret0"); token_mode(EV_RET,0); seg_reset=1; continue; }
+      Cvalid=0; n_cdiss++; continue; }
+    if(!Cvalid&&m>0&&ph==b-1&&H==b){
+      if(S==SE&&tp[b]==0){ parse_C(); Cvalid=1; n_core++; flushT();
+        int a=count_prefix(); if(a==last_a+1){ printf("EPOCH a=%d t=%s m=%d d=%d width=%d ovf=%ld diss=%ld bot=%ld start=%ld k2=%ld visits=%ld esbad=%ld explicit=%llu batch=%ld aops=%ld cpu=%.1f\n",a,tstr(),m,d,hi-lo,n_ovf,n_diss,n_bot,n_start,n_k2,n_visit,n_es_bad,(unsigned long long)nexp_total,n_batch,n_aops,(double)clock()/CLOCKS_PER_SEC); last_a=a; seen_start_this_epoch=0; if(DUMPSTART) dump_tape("EP"); fflush(stdout); if(a>MAXEPOCH) break; }
+        if(DUMPSTART>1 && n_core%DUMPSTART==0) dump_tape("CORE");
+        if(SAVE&&!resumed_now&&(double)clock()/CLOCKS_PER_SEC>lastsave+saveint){ lastsave=(double)clock()/CLOCKS_PER_SEC; printf("SAVED core t=%s\n",tstr()); fflush(stdout); FILE*f=fopen(SAVE,"wb"); fwrite(tp,1,TSZ,f); SV(lo);SV(hi);SV(H);SV(S);SV(T);SV(nexp_total);SV(last_a);SV(seen_start_this_epoch);SV(invisit);SV(vw);SV(b);SV(d);SV(cval);SV(Cvalid);SV(m);SV(z);
+          SV(n_ovf);SV(n_diss);SV(n_cdiss);SV(n_core);SV(n_gen);SV(n_bot);SV(n_ret);SV(n_absorb);SV(n_start);SV(n_k2);SV(n_visit);SV(n_es_bad);SV(n_e0);SV(n_lext);SV(n_stop);SV(n_batch);SV(n_aops); fwrite(tu,sizeof tu,1,f); fwrite(tk,sizeof tk,1,f); fwrite(todd,sizeof todd,1,f); fwrite(ts,sizeof ts,1,f); fclose(f); }
+        resumed_now=0;
+        ck("core"); SEG("core"); token_mode(EV_CALL,1); seg_reset=1; continue; }
+      m=0; z=b; continue; }
+    if(!Cvalid&&m==0&&H==ph+1&&S==SE&&tp[H]==0&&H-2>lo&&tp[H-1]==tp[H-2]){ int k,bit,od; int w=parse_L(H,&k,&bit,&od);
+      if(w&&H+w-1<=hi-13){ b=H; z=b; m=0; parse_C(); Cvalid=1; n_gen++; flushT();
+        int a=count_prefix(); if(a==last_a+1){ epoch_just=1; printf("EPOCH a=%d t=%s m=%d d=%d width=%d ovf=%ld diss=%ld bot=%ld start=%ld k2=%ld visits=%ld esbad=%ld explicit=%llu batch=%ld aops=%ld cpu=%.1f (gen)\n",a,tstr(),m,d,hi-lo,n_ovf,n_diss,n_bot,n_start,n_k2,n_visit,n_es_bad,(unsigned long long)nexp_total,n_batch,n_aops,(double)clock()/CLOCKS_PER_SEC); last_a=a; seen_start_this_epoch=0; if(DUMPSTART) dump_tape("EP"); fflush(stdout); if(a>MAXEPOCH) break; }
+        if(DUMPSTART>1) dump_tape("GEN");
+        if(SAVE&&!resumed_now&&epoch_just){ FILE*f=fopen(SAVE,"wb"); fwrite(tp,1,TSZ,f); SV(lo);SV(hi);SV(H);SV(S);SV(T);SV(nexp_total);SV(last_a);SV(seen_start_this_epoch);SV(invisit);SV(vw);SV(b);SV(d);SV(cval);SV(Cvalid);SV(m);SV(z);
+          SV(n_ovf);SV(n_diss);SV(n_cdiss);SV(n_core);SV(n_gen);SV(n_bot);SV(n_ret);SV(n_absorb);SV(n_start);SV(n_k2);SV(n_visit);SV(n_es_bad);SV(n_e0);SV(n_lext);SV(n_stop);SV(n_batch);SV(n_aops); fwrite(tu,sizeof tu,1,f); fwrite(tk,sizeof tk,1,f); fwrite(todd,sizeof todd,1,f); fwrite(ts,sizeof ts,1,f); fclose(f); }
+        resumed_now=0; epoch_just=0;
+        ck("gen"); SEG("gen"); token_mode(EV_CALL,1); seg_reset=1; continue; } }
+  }
+  flushT(); printf("FINAL lext=%ld t=%s explicit=%llu ovf=%ld diss=%ld cdiss=%ld core=%ld gen=%ld bot=%ld ret=%ld absorb=%ld start=%ld k2=%ld visits=%ld esbad=%ld E0explicit=%ld m=%d d=%d width=%d\n",
+    n_lext,tstr(),(unsigned long long)nexp_total,n_ovf,n_diss,n_cdiss,n_core,n_gen,n_bot,n_ret,n_absorb,n_start,n_k2,n_visit,n_es_bad,n_e0,m,d,hi-lo);
+  return 0; }
+#endif

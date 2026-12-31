@@ -1,0 +1,77 @@
+# agEF_tok.rule (agent EF, 2026-12-31): F06 even and odd tokens of EVERY width, as window rules with free counters.
+# Head = first cell after '|'.  ER/DS are the erase and D1-sweep lemmas.  EL0/EL1: left calls on G(0)=0 1 0 1^{2m+1}
+# (exit right, head on z0) and G(1)=0 1^{2m+3} (one step before the exit A1), m = k >= 0; INC0/INC1: a return into an R-node
+# counter whose low r=0 / r=m+1 pairs are 11 (CI inside the token); EXL0/EXL1: return into an all-ones R-node, one step
+# before the exit A1.  OL0/OL1/OEXL: the same for odd tokens 0 1 0 1^{2k}, 0 1^{2k+2} (k>=2).  Unmodified rule_check -> RULES OK 11.
+SPEC 1RB0LD_1LC1RE_1LF0RA_1LA1LD_1RC0RE_---1LC
+RULE ER INDUCTION n
+P E | 11^n 0
+Q E 00^n | 0
+BASE
+INDSTEP
+STEP 2
+APPLY ER
+END
+RULE DS INDUCTION n
+P D 0 11^n | 1
+Q D | 0 11^n 1
+BASE
+STEP 1
+INDSTEP
+STEP 2
+APPLY DS
+END
+RULE EL0 DIRECT
+P E | 0 1 0 1 11^m 0
+Q E 1 0 1 1 00^m | 0
+STEP 4
+APPLY ER n:=m
+END
+RULE EL1 DIRECT
+P E | 0 1 1 1 11^m 0
+Q A | 1 1 0 1 11^m 0
+STEP 4
+END
+RULE INC0 DIRECT
+P D 0 | 0 0
+Q E 1 1 | 0
+STEP 3
+END
+RULE INC1 DIRECT
+P D 0 0 11^m 1 | 1 0
+Q E 1 1 00^m 0 0 | 0
+STEP 1
+APPLY DS n:=m
+STEP 3
+APPLY ER n:=m+1
+END
+RULE EXL0 DIRECT
+P D 1 0 1 | 1 0
+Q A | 1 1 1 1 0
+STEP 3
+END
+RULE EXL1 DIRECT
+P D 1 0 1 1 11^m 1 | 1 0
+Q A | 1 1 1 1 11^m 1 1 0
+STEP 1
+APPLY DS n:=m+1
+STEP 1
+END
+RULE OL0 DIRECT
+P E | 0 1 0 1 1 11^m 0
+Q E 1 0 1 1 0 00^m | 0
+STEP 5
+APPLY ER n:=m
+END
+RULE OL1 DIRECT
+P E | 0 1 1 1 1 11^m 0
+Q A | 1 1 0 1 1 11^m 0
+STEP 4
+END
+RULE OEXL DIRECT
+P D 1 0 1 1 0 11^m 1 | 1 0
+Q A | 1 1 1 0 1 11^m 1 1 0
+STEP 1
+APPLY DS n:=m
+STEP 4
+END
