@@ -1,0 +1,522 @@
+# agent HK 2027-01-02: agHI_o.rule + TRAN, TRBC, TRDE, TRDO, TRANB, T0A3.
+# agent FC 2026-12-31: F08 distilled into the event system M08 (checked by the unmodified rule_check).
+# Events: state C, F, A or B on any cell. Every rule goes from an event to the next event.
+# Head convention of rule_check: the head reads the first cell after |.
+SPEC 1RB0RF_1LC1LF_1RD1LC_---1RE_0RC1RF_1RA0LB
+# INIT: blank tape, state A -> C on cell -1 reading 0, cells 0,1 = 1 1   (A0 B0 C1)
+RULE INIT DIRECT
+P A $ | $
+Q C $ | 0 1 1 $
+STEP 3
+END
+# lemma CW (C walk over 1s, 0 steps at n = 0)
+RULE CW INDUCTION n
+P C 1^n | 1
+Q C | 1^n 1
+BASE
+INDSTEP
+STEP 1
+APPLY CW
+END
+# C-event, C reads 1: walk to the 0 left of the run (n+1 steps, C1^(n+1))
+RULE CWALK DIRECT
+P C 0 1^n | 1
+Q C | 0 1^n 1
+APPLY CW
+STEP 1
+END
+# C-event, C reads 0, right 1 0 1: one E-sweep unit (C0 D1 E0 C1)
+RULE ES DIRECT
+P C | 0 1 0 1
+Q C 1 1 | 0 1
+STEP 4
+END
+# C-event, C reads 0, right 1 0 0: E reads 0 with 0 to its right (the event K of AGCW/AGCY) (C0 D1 E0)
+RULE K DIRECT
+P C | 0 1 0 0
+Q C 1 1 0 | 0
+STEP 3
+END
+# C-event, C reads 0, right 1 1: (C0 D1 E1) -> F-event
+RULE CDE DIRECT
+P C | 0 1 1
+Q F 1 1 1 |
+STEP 3
+END
+# F-event, F reads 0 (F0) -> A-event
+RULE F0 DIRECT
+P F | 0
+Q A 1 |
+STEP 1
+END
+# F-event, F reads 1, maximal 1-run ending at the head of odd length 2n+1: (F1 B1)^n F1 -> B reads 0
+RULE FCH1 INDUCTION n
+P F 0 1^2n | 1
+Q B | 0 0 10^n
+BASE
+STEP 1
+INDSTEP
+STEP 2
+APPLY FCH1
+END
+# F-event, F reads 1, run of even length 2n+2: (F1 B1)^(n+1) -> F reads 0
+RULE FCH2 INDUCTION n
+P F 0 1^2n+1 | 1
+Q F | 0 10^n+1
+BASE
+STEP 2
+INDSTEP
+STEP 2
+APPLY FCH2
+END
+# A-event: A/F sweep over (10)^n (n >= 1 in use), (A1 F0)^n
+RULE AF INDUCTION n
+P A | 10^n
+Q A 01^n |
+BASE
+INDSTEP
+STEP 2
+APPLY AF
+END
+# AFP: AF with at least one pair (this is what M08 applies; positive)
+RULE AFP DIRECT
+P A | 10 10^n
+Q A 01 01^n |
+STEP 2
+APPLY AF
+END
+# A-event, A reads 1 (A1) -> F-event
+RULE A1 DIRECT
+P A | 1
+Q F 0 |
+STEP 1
+END
+# A-event, A reads 0 (A0) -> B-event
+RULE A0 DIRECT
+P A | 0
+Q B 1 |
+STEP 1
+END
+# B-event, B reads 0 (B0) -> C-event; two variants for the cell on the left
+RULE B0Z DIRECT
+P B 0 | 0
+Q C | 0 1
+STEP 1
+END
+RULE B0O DIRECT
+P B 1 | 0
+Q C | 1 1
+STEP 1
+END
+# B-event, B reads 1, run of odd length 2n+1: (B1 F1)^n B1 -> F reads 0
+RULE BCH1 INDUCTION n
+P B 0 1^2n | 1
+Q F | 0 1 01^n
+BASE
+STEP 1
+INDSTEP
+STEP 2
+APPLY BCH1
+END
+# B-event, B reads 1, run of even length 2n+2: (B1 F1)^(n+1) -> B reads 0
+RULE BCH2 INDUCTION n
+P B 0 1^2n+1 | 1
+Q B | 0 01^n+1
+BASE
+STEP 2
+INDSTEP
+STEP 2
+APPLY BCH2
+END
+# ---- macro rule CK of AGDC (the zigzag counter step), restated with its lemmas
+RULE BFX INDUCTION n
+P B 0 1 11^n | 1
+Q B 0 1 | 1 01^n
+BASE
+INDSTEP
+STEP 2
+APPLY BFX
+END
+RULE RZ INDUCTION m
+P B 01 | 0 0 1 0111^m
+Q B 1111^m 01 | 0 0 1
+BASE
+INDSTEP
+STEP 10
+APPLY RZ
+END
+RULE CK DIRECT
+P C 0101 1111^n | 0 1111 1101^m 1111
+Q C 1111 0101^n | 0 1111 1111^m 1101
+STEP 4
+APPLY BFX n:=2n+1
+STEP 8
+APPLY AF n:=2n+2
+STEP 2
+APPLY RZ
+STEP 9
+APPLY CW n:=4m+4
+STEP 1
+END
+# ---- macro rule CKM (agent FC): the counter step whose carry crosses the marker 0 1101 (L_low all ones, n digits; L_high has p trailing ones)
+RULE CKM DIRECT
+P C 0101 1111^p 0 1101 1111^n | 0 1111 1101^m 1111
+Q C 1111 0101^p 0 1101 0101^n | 0 1111 1111^m 1101
+APPLY CDE
+APPLY FCH1 n:=2n+2
+APPLY B0O
+APPLY CWALK n:=1
+APPLY CDE
+APPLY FCH1 n:=2p+2
+APPLY B0O
+APPLY CWALK n:=0
+APPLY CDE
+APPLY F0
+APPLY AF n:=2p+2
+APPLY A0
+APPLY BCH1 n:=1
+APPLY F0
+APPLY AF n:=2n+3
+STEP 2
+APPLY RZ
+STEP 9
+APPLY CW n:=4m+4
+STEP 1
+END
+# ---- agent HG 2027-01-02: the LEND branches of AGHC §2 (Lemmas P, H0, H1 and the openings), as rules over M08.
+# LEND (AGHC §2): left blank, one 1-run of X = L + D cells, F on its L-th cell (reading 1), then W.
+# odd L = 2n+1: left of the head  $ 1^2n ; the head cell 1 ; then D ones of the run, then W.
+# ESW: a chain of n E-sweep units (n >= 0), C reads 0, right (01)^n 0 1  ->  C 1^2n | 0 1   (4n steps)
+RULE ESW INDUCTION n
+P C | 01^n 0 1
+Q C 11^n | 0 1
+BASE
+INDSTEP
+APPLY ES
+APPLY ESW
+END
+# ESV: the same chain written as  C | 0 1 0 (10)^n  ->  C 1^2n | 0 1 0   (n ES units, 4n steps; used when no 1 follows)
+RULE ESV INDUCTION n
+P C | 0 1 0 10^n
+Q C 11^n | 0 1 0
+BASE
+INDSTEP
+APPLY ES
+APPLY ESV
+END
+# Lemma P (AGHC §2.1): odd L = 2n+1, D >= 3 (the 3 cells h+1..h+3 are 1) -> new LEND L+5 = 2n+6, D-3, W untouched, in 3L+6 steps
+RULE LP DIRECT
+P F $ 1^2n | 1 111
+Q F $ 1^2n+5 | 1
+APPLY FCH1
+APPLY B0Z
+APPLY ESW n:=n+1
+APPLY CDE
+END
+# the same with the time written out: 3L+6 = 6n+9 base steps (FCH1 2n+1, B0Z 1, ES 4(n+1), CDE 3)
+# Lemma H0 (AGHC §2.2): odd L, D = 0, front 00 (h+1 = h+2 = 0) -> D reads 0 (the halting transition D0) after 3L+3 steps
+RULE H0 DIRECT
+P F $ 1^2n | 1 0 0
+Q D $ 1^2n+2 0 1 | 0
+APPLY FCH1
+APPLY B0Z
+APPLY ESV
+APPLY K
+STEP 1
+END
+# Lemma H1: odd L, D = 1, front 000 (h+2 = h+3 = h+4 = 0) -> D reads 0 after 3L+7 steps
+RULE H1 DIRECT
+P F $ 1^2n | 1 1 0 0 0
+Q D $ 1^2n+4 0 1 | 0
+APPLY FCH1
+APPLY B0Z
+APPLY ESW n:=n+1
+APPLY K
+STEP 1
+END
+# K branch opening: odd L, D = 0, front 0 1 -> C at h+1 reading 0 with c(h+2) = 1 (then c(h+3) decides)
+RULE OK0 DIRECT
+P F $ 1^2n | 1 0 1
+Q C $ 1^2n+2 0 | 0 1
+APPLY FCH1
+APPLY B0Z
+APPLY ESV
+APPLY K
+END
+# odd L, D = 1, front 0 0 1 (separator, one 0, then 1): K at h, then C at h+3 reads 0 with c(h+4) = 1
+RULE OK1 DIRECT
+P F $ 1^2n | 1 1 0 0 1
+Q C $ 1^2n+4 0 | 0 1
+APPLY FCH1
+APPLY B0Z
+APPLY ESW n:=n+1
+APPLY K
+END
+# odd L, D = 1, front 0 1 (separator then 1): ES at h goes on into W: C at h+2 reads 0 (the separator) with c(h+3) = 1
+RULE OE1 DIRECT
+P F $ 1^2n | 1 1 0 1
+Q C $ 1^2n+4 | 0 1
+APPLY FCH1
+APPLY B0Z
+APPLY ESW n:=n+2
+END
+# odd L, D = 2: CDE at h puts F on the separator h+3: F0, then A at h+4 reads the first cell of W
+RULE OD2 DIRECT
+P F $ 1^2n | 1 11 0
+Q A $ 1^2n+6 |
+APPLY FCH1
+APPLY B0Z
+APPLY ESW n:=n+1
+APPLY CDE
+APPLY F0
+END
+# even L = 2n+2: FCH2, F0, AFP over (10)^(n+1): A at h+1 (the first cell right of the head)
+RULE EV DIRECT
+P F $ 1^2n+1 | 1
+Q A $ 01^n+2 |
+APPLY FCH2
+APPLY F0
+APPLY AF n:=n+1
+END
+# even, D = 0, W front 1 (separator h+1 = 0, then h+2 = h+3 = 1): A0, then BCH1 over the run h..h+2 of length 3 (not BCH2); F at h-1 reads 0
+RULE EV0 DIRECT
+P F $ 1^2n+1 | 1 0 11
+Q F $ 01^n+1 | 0 1 0 1 1
+APPLY EV
+APPLY A0
+APPLY BCH1 n:=1
+END
+# ---- AGHG §3: the climb over the marker 0 1101 into a LEND (AGHG "class C" with s = 2), any L_low length n, L_high = 1^m to the blank.
+# CK^d stop with L full (pivot C reading 0, then 1111 and the first R digit starting with 11):
+#   CDE, FCH1 over the 4n+5 cells from z+3 down to the marker's last 1 (lambda = 4n+5 >= 5), B0O, CWALK over the marker's 11, CDE.
+# Result: F on the LEND cell h = m+3 with D = 0 and W = (0 1)^(2n+2) 0 1 1 1 ... : the front is 0 1.
+RULE CLM DIRECT
+P C $ 1^m 0 11 0 1 1111^n | 0 1111 11
+Q F $ 1^m+3 | 1 01^2n+2 0 111
+APPLY CDE
+APPLY FCH1 n:=2n+2
+APPLY B0O
+APPLY CWALK n:=1
+APPLY CDE
+END
+# the odd case of that LEND (L = 2p+1) is safe: FCH1, B0Z, ES^p, K, then the sweep ES^(2n+2) over the alternated L_low, CDE on the R digit
+RULE KJ1 DIRECT
+P F $ 1^2p | 1 01^2n+2 0 111
+Q F $ 1^2p+2 0 1^4n+7 | 1
+APPLY FCH1 n:=p
+APPLY B0Z
+APPLY ESV n:=p
+APPLY K
+APPLY ESW n:=2n+2
+APPLY CDE
+END
+# ---- agent HI 2027-01-02: fixed shapes of AGHI (HG-1 re-check, class O, Lemma WE). Copies of FG's CASC1, A1C, A0R (agFG_casc.rule) under the same names.
+RULE CASC1 DIRECT
+P B 0 1 | 0 0
+Q A 1 1 1 1 |
+APPLY B0O
+APPLY CWALK n:=0
+APPLY CDE
+APPLY F0
+END
+RULE A1C DIRECT
+P A 0 1 | 1 1
+Q A 1 1 1 1 |
+APPLY A1
+APPLY FCH1 n:=0
+APPLY CASC1
+END
+RULE A0R DIRECT
+P A 0 1 | 0 0
+Q F 1 1 1 | 1
+APPLY A0
+APPLY B0O
+APPLY CWALK n:=1
+APPLY CDE
+END
+# HG-1 class M: the CDE after a macro stop (CK, CKM, CK^d, ROLL, CKH all end  C | 0 1111 1111^m 1101): F on p+3 with D = 4m+3 ones right of it, front 0 1
+RULE CLM_M DIRECT
+P C | 0 1111 1111^m 1101
+Q F 111 | 1 1 1111^m 1101
+APPLY CDE
+END
+# HG-1 class C (the climb): FCH1 over lambda = 2n+1 cells, B0O, CWALK over the block of s = m+2 ones, CDE.
+# F reads 1 with exactly D = m = s-2 ones right of it, then 0, then (1 0)^n: for n >= 1 the front is 0 1.  (Any left context.)
+RULE CLIMB DIRECT
+P F 0 11 1^m 0 1^2n | 1
+Q F 1 11 | 1 1^m 0 10^n
+APPLY FCH1
+APPLY B0O
+APPLY CWALK n:=m+1
+APPLY CDE
+END
+# HG-1 lambda = 1 after CDE + F0 ("Dfa1"): C | 0 1 1 0 1 1 with a block of m ones left of C: D = m+2 = s-2 >= 2, then 0.
+RULE DFA1 DIRECT
+P C 0 1^m | 0 1 1 0 1 1
+Q F 111 | 1 1^m+2 0
+APPLY CDE
+APPLY F0
+APPLY A1
+APPLY FCH1 n:=0
+APPLY B0O
+APPLY CWALK n:=m+3
+APPLY CDE
+END
+# HG-1 lambda = 1 after an AFP ("Pa1" = A1C): s = 1, F reads 0, no LEND (this is FG's A1C, restated with the chain of letters)
+RULE PA1 DIRECT
+P A 0 1 | 1 1
+Q A 1 1 1 1 |
+APPLY A1
+APPLY FCH1 n:=0
+APPLY B0O
+APPLY CWALK n:=0
+APPLY CDE
+APPLY F0
+END
+# HG-1 class O from A0 after CDE + F0 ("DfoO" = A0F): s = m+5 >= 5, at least m+3 >= 3 ones right of F (D >= 3; more if c(z+6) = 1).  Block of m ones left of C.
+RULE DFOO DIRECT
+P C 0 1^m | 0 1 1 0 0 0
+Q F 111 | 1 1^m+3
+APPLY CDE
+APPLY F0
+APPLY A0
+APPLY B0O
+APPLY CWALK n:=m+4
+APPLY CDE
+END
+# class O LEND ("PoO" with a 1-pair AFP): the configuration Gamma1 = C | 0 1 1 0 1 0 0 0 with only ones between the left blank and C
+# gives CDE, F0, AFP(1), A0R and F on a LEND (L = m + 8).  This is the only shape of a PoO LEND (AGHI §3).
+RULE OLEND DIRECT
+P C $ 1^m | 0 1 1 0 1 0 0 0
+Q F $ 1^m+7 | 1
+APPLY CDE
+APPLY F0
+APPLY AFP n:=0
+APPLY A0R
+END
+# an odd LEND with D = 2 and W = 0 1 0 0 0 ... gives a class-O LEND (OD2, AFP(1), A0R)
+RULE ODO DIRECT
+P F $ 1^2n | 1 11 0 1 0 0 0
+Q F $ 1^2n+9 | 1
+APPLY OD2
+APPLY AFP n:=0
+APPLY A0R
+END
+# an odd LEND with D = 1 and W = 0 1 1 0 1 0 0 0 ... gives a class-O LEND (OE1, then OLEND)
+RULE OE1O DIRECT
+P F $ 1^2n | 1 1 0 1 1 0 1 0 0 0
+Q F $ 1^2n+11 | 1
+APPLY OE1
+APPLY OLEND m:=2n+4
+END
+# A1R with q = 0 (c(z0-1) = 0) and an even left run 2p: the first cascade step is CASCE (FCH2), so the cascade ends with no B-event
+RULE A1R0 DIRECT
+P A 0 11^p 0 1111 | 1 1
+Q A 1 | 10^p+2 1 1 0
+APPLY A1
+APPLY FCH1 n:=0
+APPLY B0O
+APPLY CWALK n:=3
+APPLY CDE
+APPLY FCH2 n:=p+1
+APPLY F0
+END
+# CASC1 after an A1C reading 1 1 1 0 0 0 with a 1-pair AFP before it: the 1-pair AFP + A0R (the train step into Gamma1's A0R)
+RULE A1C3 DIRECT
+P A 0 1 | 1 1 1 0 0 0
+Q F 1 1 1 1 1 1 1 | 1
+APPLY A1C
+APPLY AFP n:=0
+APPLY A0R
+END
+# ---- the train steps of AGHI §4 (an A-event at the end of an AFP: left context 0 1).  rho = the 1-run ending 3 cells left of A.
+# TRA (S11 -> S11): A reads 1 1 1 0 1 1: A1C, AFP of one pair, A again at an AFP end reading 1 1 (rho + 4)
+RULE TRA DIRECT
+P A 0 1 | 1 1 1 0 1 1
+Q A 1 1 1 1 0 1 | 1 1
+APPLY A1C
+APPLY AFP n:=0
+END
+# TRB (S11 -> S0): A reads 1 1 1 0 0: A1C, AFP of one pair, A at an AFP end reading 0 (rho + 4)
+RULE TRB DIRECT
+P A 0 1 | 1 1 1 0 0
+Q A 1 1 1 1 0 1 | 0
+APPLY A1C
+APPLY AFP n:=0
+END
+# TRC (S0 -> S11): A reads 0 1 1: A0, BCH1(3), F0, AFP of one pair, A at an AFP end reading 1 1 (rho + 1)
+RULE TRC DIRECT
+P A 0 1 | 0 1 1
+Q A 1 0 1 | 1 1
+APPLY A0
+APPLY BCH1 n:=1
+APPLY F0
+APPLY AFP n:=0
+END
+# TRD (S11 -> R1T): A reads 1 1 0 1: A1C, A0, B reads 1 with 5 ones written left of it (the B chain is 6 + rho cells)
+RULE TRD DIRECT
+P A 0 1 | 1 1 0 1
+Q B 1 1 1 1 1 | 1
+APPLY A1C
+APPLY A0
+END
+# TRE (S0 -> new base): A reads 0 1 0: A0, BCH1(3), F0, AFP of two pairs
+RULE TRE DIRECT
+P A 0 1 | 0 1 0
+Q A 1 0 1 0 1 |
+APPLY A0
+APPLY BCH1 n:=1
+APPLY F0
+APPLY AFP n:=1
+END
+# ---- agent HK 2027-01-02: fixed shapes of AGHI's train (Lemma TR, Theorem R1 parity, Lemma T0a), over the rules above.
+# TRAN: n TRA steps in a row (S11 -> S11, rho + 4n): an AFP end reading (1110)^n 1 1
+RULE TRAN INDUCTION n
+P A 0 1 | 1110^n 1 1
+Q A 1111^n 0 1 | 1 1
+BASE
+INDSTEP
+APPLY TRA
+APPLY TRAN
+END
+# TRBC: TRB then TRC (the block 11100 of L_BCH2; rho + 5, parity flips)
+RULE TRBC DIRECT
+P A 0 1 | 1 1 1 0 0 1 1
+Q A 1 1 1 1 1 0 1 | 1 1
+APPLY TRB
+APPLY TRC
+END
+# TRDE: an AFP end with rho = 2p (even) reading 1 1 0 1: TRD, then the B chain has 2p+6 cells: BCH2 (the first BCH2 of Theorem R1)
+RULE TRDE DIRECT
+P A 0 11^p 0 1 | 1 1 0 1
+Q B | 0 01^p+3
+APPLY TRD
+APPLY BCH2 n:=p+2
+END
+# TRDO: rho = 2p+1 (odd, e.g. a base: rho = 1): TRD, then an odd B chain of 2p+7 cells: BCH1, F reads 0 (no BCH2)
+RULE TRDO DIRECT
+P A 0 1 11^p 0 1 | 1 1 0 1
+Q F | 0 1 01^p+3
+APPLY TRD
+APPLY BCH1 n:=p+3
+END
+# TRANB: TRA^n then TRB (S11 -> S0): an AFP end reading (1110)^n 1110 0
+RULE TRANB INDUCTION n
+P A 0 1 | 1110^n 1 1 1 0 0
+Q A 1111^n 1 1 1 1 0 1 | 0
+BASE
+APPLY TRB
+INDSTEP
+APPLY TRA
+APPLY TRANB
+END
+# T0A3 (Lemma T0a): base AFP of >= 3 pairs, then TRA^n, TRB, A0R: the chain covers x0-3 .. y+1 (4n+9 cells), and the next
+# step is CASC1 (r = 1): no B0Z, not a T0
+RULE T0A3 DIRECT
+P A 0 1 0 1 0 1 | 1110^n 1 1 1 0 0 0
+Q A 1 1 1 1 | 10^2n+4
+APPLY TRANB n:=n
+APPLY A0R
+APPLY FCH1 n:=2n+4
+APPLY CASC1
+END
