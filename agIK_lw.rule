@@ -1,0 +1,498 @@
+# agFQ_eat.rule (agent FQ, 2027-01-01): the 19 M06 rules of agEL_m06.rule (verbatim) + the macro steps of the h = 010
+# front gadget ("eat step") and of the heads 011 / 01111 / 01011 at a bottom call.  Every new rule is proved by APPLY of
+# M06 rules only.  Each macro step starts right after an L-word call has returned (D at o-1, c(o) = 0) and ends at the
+# next L-word call (E at o' <= o, c(o') = 0, [o',o) in (0 1^odd)*) or at the contract return of the gadget (D left of u).
+# Rule parameters (rule_check allows n m p q s): s = t (trailing ones), p = j, m as in the text.
+# Notation: the region [u,o) is 1011 [p] S with [p] = aligned pairs of the bits of p and S in {1, 0, 0 1 1 [q]}.
+# See AGFQ_2026-12-31.md.  Unmodified rule_check -> RULES OK.
+SPEC 1RB0LD_1LC1RE_1LF0RA_1LA1LD_1RC0RE_---1LC
+# INIT: blank tape to the first event (E at cell 1, cells -1,0 = 1 1).
+RULE INIT DIRECT
+P A $ | $
+Q E $ 1 1 | $
+STEP 7
+END
+# ER: E erases a run of ones (lemma, used inside rules).
+RULE ER INDUCTION n
+P E | 1^n 0
+Q E 0^n | 0
+BASE
+INDSTEP
+STEP 1
+APPLY ER
+END
+# DR: D sweeps left over a maximal run of n+1 ones and stops on the 0 left of it.
+RULE DR INDUCTION n
+P D 0 1^n | 1
+Q D | 0 1^n 1
+BASE
+STEP 1
+INDSTEP
+STEP 1
+APPLY DR
+END
+# ZIG0 / ZIG1: D on 0 with a 1 on its left: D0 then A1; the 0 moves one cell right.
+RULE ZIG0 DIRECT
+P D 0 1 | 0
+Q D | 0 0 1
+STEP 2
+END
+RULE ZIG1 DIRECT
+P D 1 1 | 0
+Q D | 1 0 1
+STEP 2
+END
+# TURN: D on 0 with a 0 on its left: D0 A0 B1, then E erases the run on the right.
+RULE TURN DIRECT
+P D 0 | 0 1^n 0
+Q E 1 1 0^n | 0
+STEP 3
+APPLY ER n:=n
+END
+# CAS: the cascade round 0101 -> 1011, then E erases the rest of the run (= agEF_tok EL0 for n even, OL0 for n odd).
+RULE CAS DIRECT
+P E | 0 1 0 1 1^n 0
+Q E 1 0 1 1 0^n | 0
+STEP 4
+APPLY ER n:=n
+END
+# BNC: the bounce round 0100 -> 1110, E stays on the right phase.
+RULE BNC DIRECT
+P E | 0 1 0 0
+Q E 1 1 1 | 0
+STEP 9
+END
+# END rules: the round 011 -> 010 turns left (D one cell left of the round). The four right sides w after the 011 are the
+# four cases where c(e+3..e+6) is NOT 0 1 ? 0, i.e. the E0 at e is not an (H') violation.  a = the cell left of e.
+RULE END0A DIRECT
+P E 0 | 0 1 1 1
+Q D | 0 0 1 0 1
+STEP 5
+END
+RULE END1A DIRECT
+P E 1 | 0 1 1 1
+Q D | 1 0 1 0 1
+STEP 5
+END
+RULE END0B DIRECT
+P E 0 | 0 1 1 0 0
+Q D | 0 0 1 0 0 0
+STEP 5
+END
+RULE END1B DIRECT
+P E 1 | 0 1 1 0 0
+Q D | 1 0 1 0 0 0
+STEP 5
+END
+RULE END0C DIRECT
+P E 0 | 0 1 1 0 1 0 1
+Q D | 0 0 1 0 0 1 0 1
+STEP 5
+END
+RULE END1C DIRECT
+P E 1 | 0 1 1 0 1 0 1
+Q D | 1 0 1 0 0 1 0 1
+STEP 5
+END
+RULE END0D DIRECT
+P E 0 | 0 1 1 0 1 1 1
+Q D | 0 0 1 0 0 1 1 1
+STEP 5
+END
+RULE END1D DIRECT
+P E 1 | 0 1 1 0 1 1 1
+Q D | 1 0 1 0 0 1 1 1
+STEP 5
+END
+# CL: the C0/F1 chain over 1 1 (01)^m 0, ending with C1 A1 (lemma).
+RULE CL INDUCTION m
+P C 1 1 01^m | 0 1
+Q D | 0 0 1^2m+2
+BASE
+STEP 4
+INDSTEP
+STEP 2
+APPLY CL
+END
+# CH0 / CH1: the round 00 (E0 C0 F1) and the chain to its C1 stop.
+RULE CH0 DIRECT
+P E 1 | 0 0
+Q D | 0 0 1
+STEP 5
+END
+RULE CH1 DIRECT
+P E 1 1 01^m 0 | 0 0
+Q D | 0 0 1^2m+3
+STEP 3
+APPLY CL m:=m
+END
+# ---- the eat step: A = 1011 [p] 1, Bz = 1011 [p] 0, C = 1011 [p] 0 1 1 [q] ----
+# FQI0 / FQI1: INC on the low pairs (C(p,q) with q not all ones -> C(p,q+1); FQI0 also = Bz(x0) -> C(x,empty)).
+RULE FQI0 DIRECT
+P D 0 | 0 0
+Q E 1 1 | 0
+APPLY TURN n:=0
+END
+RULE FQI1 DIRECT
+P D 0 0 11^m 1 | 1 0
+Q E 1 1 00^m 0 0 | 0
+APPLY DR n:=2m+1
+APPLY TURN n:=2m+2
+END
+# FQA1: A(y 0 1^t) -> Bz(y 1 0^t), call at o.
+RULE FQA1 DIRECT
+P D 0 0 11^s | 1 0
+Q E 1 1 00^s 0 | 0
+APPLY DR n:=2s
+APPLY TURN n:=2s+1
+END
+# FQAX: A(1^(j+1)) -> contract return at u with [u,o) = 0 1^(2j+6)  (a = c(u-1)).
+RULE FQAX0 DIRECT
+P D 0 1 0 1 1 11^p | 1 0
+Q D | 0 0 1 1 1 11^p 1 0
+APPLY DR n:=2p+2
+APPLY ZIG0
+END
+RULE FQAX1 DIRECT
+P D 1 1 0 1 1 11^p | 1 0
+Q D | 1 0 1 1 1 11^p 1 0
+APPLY DR n:=2p+2
+APPLY ZIG1
+END
+# FQB1: Bz(y 0 1^t 1) -> Bz(y 1 0^t), call at o-2 ([o-2,o) = 0 1).
+RULE FQB1 DIRECT
+P D 0 0 11^s 1 1 | 0 0
+Q E 1 1 00^s 0 | 0 1 0
+APPLY ZIG1
+APPLY DR n:=2s
+APPLY TURN n:=2s+1
+END
+# FQBX: Bz(1^(j+1)) -> contract return with [u,o) = 0 1^(2j+4) 0 1.
+RULE FQBX0 DIRECT
+P D 0 1 0 1 1 11^p 1 1 | 0 0
+Q D | 0 0 1 1 1 11^p 1 0 1 0
+APPLY ZIG1
+APPLY DR n:=2p+2
+APPLY ZIG0
+END
+RULE FQBX1 DIRECT
+P D 1 1 0 1 1 11^p 1 1 | 0 0
+Q D | 1 0 1 1 1 11^p 1 0 1 0
+APPLY ZIG1
+APPLY DR n:=2p+2
+APPLY ZIG1
+END
+# FQC0: C(x 0, 1^m) -> C(x, 0^(m+1)), call at o.
+RULE FQC0 DIRECT
+P D 0 0 0 1 11^m | 1 0
+Q E 0 1 1 00^m 0 0 | 0
+APPLY DR n:=2m+1
+APPLY TURN n:=2m+2
+END
+# FQC1: C(y 0 1^t 1, 1^m) -> Bz(y 1 0^t), call at p0-1 ([p0-1,o) = 0 1^(2m+3)).
+RULE FQC1 DIRECT
+P D 0 0 11^s 1 1 0 1 11^m | 1 0
+Q E 1 1 00^s 0 | 0 1 1 11^m 1 0
+APPLY DR n:=2m+1
+APPLY ZIG1
+APPLY DR n:=2s
+APPLY TURN n:=2s+1
+END
+# FQCX: C(1^(j+1), 1^m) -> contract return with [u,o) = 0 1^(2j+4) 0 1^(2m+3).
+RULE FQCX0 DIRECT
+P D 0 1 0 1 1 11^p 1 1 0 1 11^m | 1 0
+Q D | 0 0 1 1 1 11^p 1 0 1 1 11^m 1 0
+APPLY DR n:=2m+1
+APPLY ZIG1
+APPLY DR n:=2p+2
+APPLY ZIG0
+END
+RULE FQCX1 DIRECT
+P D 1 1 0 1 1 11^p 1 1 0 1 11^m | 1 0
+Q D | 1 0 1 1 1 11^p 1 0 1 1 11^m 1 0
+APPLY DR n:=2m+1
+APPLY ZIG1
+APPLY DR n:=2p+2
+APPLY ZIG1
+END
+# ---- the other heads ----
+# FQH5: h = 01011: after its CAS (n = 1) and the L-word call at z+5 has returned: ZIG, DR, ZIG -> contract return,
+# [z,z+5) = 0 1 1 0 1 (head 011, the L-word gains a first block 0 1).
+RULE FQH5_0 DIRECT
+P D 0 1 0 1 1 | 0 0
+Q D | 0 0 1 1 0 1 0
+APPLY ZIG1
+APPLY DR n:=0
+APPLY ZIG0
+END
+RULE FQH5_1 DIRECT
+P D 1 1 0 1 1 | 0 0
+Q D | 1 0 1 1 0 1 0
+APPLY ZIG1
+APPLY DR n:=0
+APPLY ZIG1
+END
+# ---- agIG additions (agent IG, 2027-01-02): the right end of an h = 010 eat as a rho-responder, (RB) ----
+# Window: a = c(z0-1) (never read; both values), then the cells [z0, o), then c(o) = 0 (o = start of the L-word region).
+# Families: F1[m] = 1 1 1 11^m | o   (1^(2m+3)),   F2[m] = 1 0 1 11^m | o   (1 0 1^(2m+1)),   m >= 0.
+# Each rule is one segment: from an entry (>X at z0) or a return of an L-word call (D at x-1, c(x) = 0), to an exit
+# (head on a = crossing <S of z0) or an L-word call (E on a 0 at x with [x,o) in (0 1^odd)*).  See AGIG_2027-01-02.md §2.
+RULE DL_0 INDUCTION n
+P D 0 1^n | 1
+Q D | 0 1^n 1
+BASE
+STEP 1
+INDSTEP
+STEP 1
+APPLY DL_0
+END
+RULE IG_INIT_0 DIRECT
+P E 0 | 0 1 0 0
+Q E 0 1 1 1 | 0
+APPLY BNC
+END
+RULE IG_INITR_0 DIRECT
+P D 0 1 1 | 1 0
+Q D | 0 1 1 1 0
+STEP 3
+END
+RULE IG_F1B_0 DIRECT
+P B 0 | 1 1 1 11^m 0
+Q E 0 1 0 0 00^m | 0
+STEP 1
+APPLY ER n:=2m+2
+END
+RULE IG_F1BX_0 DIRECT
+P D 0 1 11^m 1 | 1 0
+Q D | 0 1 11^m 1 1 0
+APPLY DL_0 n:=2m+2
+END
+RULE IG_F1E_0 DIRECT
+P E 0 | 1 1 1 11^m 0
+Q E 0 0 0 0 00^m | 0
+APPLY ER n:=2m+3
+END
+RULE IG_F1EX_0 DIRECT
+P D 0 0 1 11^m 1 | 1 0
+Q A | 0 1 1 11^m 1 1 0
+APPLY DR n:=2m+2
+STEP 1
+END
+RULE IG_F1C_0 DIRECT
+P C 0 | 1 1 1 11^m 0
+Q A | 0 1 0 1 11^m 0
+STEP 3
+END
+RULE IG_F2B_0 DIRECT
+P B 0 | 1 0 1 11^m 0
+Q E 0 1 | 0 1 11^m 0
+STEP 1
+END
+RULE IG_F2BR_0 DIRECT
+P D 0 | 1 0
+Q D | 0 1 0
+STEP 1
+END
+RULE IG_F2E_0 DIRECT
+P E 0 | 1 0 1 11^m 0
+Q E 0 0 | 0 1 11^m 0
+STEP 1
+END
+RULE IG_F2ER_0 DIRECT
+P D 0 | 0 0
+Q A | 0 1 0
+STEP 1
+END
+RULE IG_F2C_0 DIRECT
+P C 0 | 1 0 1 11^m 0
+Q E 0 0 1 1 00^m | 0
+STEP 3
+APPLY ER n:=2m
+END
+RULE IG_F2CX_0 DIRECT
+P D 0 0 1 11^m | 1 0
+Q A | 0 1 1 1 11^m 0
+APPLY DR n:=2m+1
+STEP 1
+END
+RULE DL_1 INDUCTION n
+P D 1 1^n | 1
+Q D | 1 1^n 1
+BASE
+STEP 1
+INDSTEP
+STEP 1
+APPLY DL_1
+END
+RULE IG_INIT_1 DIRECT
+P E 1 | 0 1 0 0
+Q E 1 1 1 1 | 0
+APPLY BNC
+END
+RULE IG_INITR_1 DIRECT
+P D 1 1 1 | 1 0
+Q D | 1 1 1 1 0
+STEP 3
+END
+RULE IG_F1B_1 DIRECT
+P B 1 | 1 1 1 11^m 0
+Q E 1 1 0 0 00^m | 0
+STEP 1
+APPLY ER n:=2m+2
+END
+RULE IG_F1BX_1 DIRECT
+P D 1 1 11^m 1 | 1 0
+Q D | 1 1 11^m 1 1 0
+APPLY DL_1 n:=2m+2
+END
+RULE IG_F1E_1 DIRECT
+P E 1 | 1 1 1 11^m 0
+Q E 1 0 0 0 00^m | 0
+APPLY ER n:=2m+3
+END
+RULE IG_F1EX_1 DIRECT
+P D 1 0 1 11^m 1 | 1 0
+Q A | 1 1 1 11^m 1 1 0
+APPLY DR n:=2m+2
+STEP 1
+END
+RULE IG_F1C_1 DIRECT
+P C 1 | 1 1 1 11^m 0
+Q A | 1 1 0 1 11^m 0
+STEP 3
+END
+RULE IG_F2B_1 DIRECT
+P B 1 | 1 0 1 11^m 0
+Q E 1 1 | 0 1 11^m 0
+STEP 1
+END
+RULE IG_F2BR_1 DIRECT
+P D 1 | 1 0
+Q D | 1 1 0
+STEP 1
+END
+RULE IG_F2E_1 DIRECT
+P E 1 | 1 0 1 11^m 0
+Q E 1 0 | 0 1 11^m 0
+STEP 1
+END
+RULE IG_F2ER_1 DIRECT
+P D 1 | 0 0
+Q A | 1 1 0
+STEP 1
+END
+RULE IG_F2C_1 DIRECT
+P C 1 | 1 0 1 11^m 0
+Q E 1 0 1 1 00^m | 0
+STEP 3
+APPLY ER n:=2m
+END
+RULE IG_F2CX_1 DIRECT
+P D 1 0 1 11^m | 1 0
+Q A | 1 1 1 1 11^m 0
+APPLY DR n:=2m+1
+STEP 1
+END
+# ---- agIK additions (agent IK, 2027-01-02): the F2 + B/E rows opened up, and (LW) for calls whose carry stops ----
+# Window as in the IG part: a = c(z0-1), then [z0, ...).  See AGIK_2027-01-02.md §3.
+# IK_F2BL / IK_F2EL: F2[m+1] + >B / >E (m >= 0; the run after 1 0 has length >= 3).  The call at z0+1 is EL1 on a run
+# >= 3: it reads only z0+1 .. z0+3 and returns at once.  Exit <D / <A; the tape right of z0 is then 1 0 1 0 1^(2m+1) | o,
+# i.e. F2[0] with the new o = z0+3, whose first block 0 1^(2m+1) ends at the old o (c(o) = 0).  No (LW), no (FB).
+RULE IK_F2BL_0 DIRECT
+P B 0 | 1 0 1 1
+Q D | 0 1 0 1 0
+STEP 7
+END
+RULE IK_F2BL_1 DIRECT
+P B 1 | 1 0 1 1
+Q D | 1 1 0 1 0
+STEP 7
+END
+RULE IK_F2EL_0 DIRECT
+P E 0 | 1 0 1 1
+Q A | 0 1 0 1 0
+STEP 7
+END
+RULE IK_F2EL_1 DIRECT
+P E 1 | 1 0 1 1
+Q A | 1 1 0 1 0
+STEP 7
+END
+# IK_F2B0 / IK_F2E0: F2[0] + >B / >E when the first run of the L-word at o = z0+3 is 2n+1 and is followed by a 0 (FB at o).
+# The call at z0+1 is the CAS of the G0 token 0 1 0 1^(2n+1) at z0+1: it ends with E on x'' = z0+5+2n, c(x'') = 0, a call
+# into the rest of the L-word, with the R-node 1011 00^n at z0+1.
+RULE IK_F2B0_0 DIRECT
+P B 0 | 1 0 1 0 1 11^n 0
+Q E 0 1 1 0 1 1 00^n | 0
+STEP 5
+APPLY ER n:=2n
+END
+RULE IK_F2B0_1 DIRECT
+P B 1 | 1 0 1 0 1 11^n 0
+Q E 1 1 1 0 1 1 00^n | 0
+STEP 5
+APPLY ER n:=2n
+END
+RULE IK_F2E0_0 DIRECT
+P E 0 | 1 0 1 0 1 11^n 0
+Q E 0 0 1 0 1 1 00^n | 0
+STEP 5
+APPLY ER n:=2n
+END
+RULE IK_F2E0_1 DIRECT
+P E 1 | 1 0 1 0 1 11^n 0
+Q E 1 0 1 0 1 1 00^n | 0
+STEP 5
+APPLY ER n:=2n
+END
+# The counter 00^n at z0+5 .. x''-1 is incremented by FQI0/FQI1 at each return (D at x''-1, c(x'') = 0), as in AGIG §2.2.
+# IK_F2BX / IK_F2EX: the return that finds it full: D sweep, then exit <D (c(z0) = 1) / <A (c(z0) = 0).
+# Result right of z0: 1 0 1^(2n+3) | x'' = F2[n+1] with o = x''.
+RULE IK_F2BX_0 DIRECT
+P D 0 1 1 0 1 11^n | 1 0
+Q D | 0 1 0 1 1 1 11^n 0
+APPLY DR n:=2n+1
+STEP 3
+END
+RULE IK_F2BX_1 DIRECT
+P D 1 1 1 0 1 11^n | 1 0
+Q D | 1 1 0 1 1 1 11^n 0
+APPLY DR n:=2n+1
+STEP 3
+END
+RULE IK_F2EX_0 DIRECT
+P D 0 0 1 0 1 11^n | 1 0
+Q A | 0 1 0 1 1 1 11^n 0
+APPLY DR n:=2n+1
+STEP 3
+END
+RULE IK_F2EX_1 DIRECT
+P D 1 0 1 0 1 11^n | 1 0
+Q A | 1 1 0 1 1 1 11^n 0
+APPLY DR n:=2n+1
+STEP 3
+END
+# LWN_a (INDUCTION n): (LW) for every call whose carry stops: an L-word call at x into (0 1 0 1)^n 0 1 1 ..., i.e. n width-4
+# tokens in state G0 followed by a block of run >= 3 (a G1 token of any width).  Nothing right of the third cell of that
+# block is read.  The call returns by D onto x-1 = a with c(x) = 0, the n tokens become G1(4) = 0 1 1 1 and the G1 becomes
+# G0 (0 1 0 ...).  Token boundaries are unchanged.  LWN_1 first (LWN_0's step calls it with the 1 of 1011 on the left).
+RULE LWN_1 INDUCTION n
+P E 1 | 0101^n 0 1 1
+Q D | 1 0111^n 0 1 0
+BASE
+STEP 5
+INDSTEP
+STEP 4
+APPLY LWN_1
+STEP 4
+END
+RULE LWN_0 INDUCTION n
+P E 0 | 0101^n 0 1 1
+Q D | 0 0111^n 0 1 0
+BASE
+STEP 5
+INDSTEP
+STEP 4
+APPLY LWN_1 n:=n
+STEP 4
+END
