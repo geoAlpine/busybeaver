@@ -1,0 +1,117 @@
+# agHJ_dy3.rule (agent HJ, 2027-01-02): the fixed-shape parts of DY-3 (Delta-pair absorption) for EVERY follower run
+# length and every base, plus the EC-3 row rules, so that EC-3 / EI-1's "q = 4 Delta rule" / EI-2 rest on certified
+# windows and the [PROVEN] DQ laws only.  FWALK, DSWEEP, MAC_I, MAC_II1, II0H, DQD2, T4D30, T4DP1 are copied verbatim
+# from agFB_lemmas.rule (DQD2 / T4D30 / T4DP1 with their proofs).  rule_check unmodified.
+#
+# Reading (the call Phi^b(k, X) starts at  G 0^z 1^b | 0 1^k 0 X ; return test L = G 0^z 1^j, R = 1 ...; value j+2):
+#   DY3A : the A-tick T_4 on  1010 ...  (D3.1 or D3.1b) reaches the raw read of 1 at a z = 1 level:
+#          0 1^n | 0 1111 0 1010 R   ->   0 1^(n+6) 0 | 0 1 0 R         (= start of Phi^0(1, R) on G = 0 1^(n+6), z = 1)
+#   DY3U : with R = 0 1^u 0 V (u >= 1; the Delta(1b) follower D_u.0, or D3.3 = 0110.. for u = 2) DQ-D's merge:
+#          0 1^n | 0 1111 0 1010 0 1 ...  ->  0 1^(n+6) 0 111 | 0 1 ...   (= start of Phi^3(u, V), same return test)
+#   DY3E : the return of that inner call (value m+2) is followed by II1 = the T_4 call's own return:
+#          0 1^(n+6) 0 1^m | 1 Y'  ->  0 1^(n+5) | 1^(m+2) 0 Y'     (T_4 returns n+7 with word 1^(m+1) 0 Y')
+#   So A(D3.1b D_u.0 r') = 1^(v-1) 0 Y' where (v, Y') = Phi^3(u, enc r'):  v = u+6, Y' = T_u(enc r') for u = 3a+1 (DQ-C),
+#   and v = 7, Y' = Psi(tl enc r') = A(enc r') for the D3.3 follower (u = 2, DQ-B).  I.e. D_(u+3).1 T_u(r') resp. D4.1 A(r').
+#   T4D30 (EC-3 row 3, D3.0b -> D3.1b: only the cells 1110 are read) and T4DP1 (EC-3 row 1, Omega_q.1 -> Omega_q.0, any q).
+SPEC 1RB1LE_1RC1LD_1RD0LF_0LA0RD_---1LB_0LD1LF
+RULE FWALK INDUCTION n
+P F 1^n | 1
+Q F | 1^n 1
+BASE
+INDSTEP
+STEP 1
+APPLY FWALK
+END
+RULE DSWEEP INDUCTION n
+P D | 1^n
+Q D 0^n |
+BASE
+INDSTEP
+STEP 1
+APPLY DSWEEP
+END
+RULE MAC_I DIRECT
+P A | 0 0 0 1^n 1 0
+Q A 1 1 1 0^n | 0 0
+STEP 3
+APPLY DSWEEP n:=n+1
+STEP 1
+END
+RULE MAC_II1 DIRECT
+P A 1 0 1^n | 0 0 1
+Q A | 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 4
+END
+# II0 stopped at its intermediate A0 event (the frame event  L' | 0 1^(j+2) 0 R''):
+RULE II0H DIRECT
+P A 0 0 0 1^n | 0 0 1
+Q A | 0 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 3
+END
+# DQ-D, X = 0 1^r 0 V:  the next A0 event is the start of Phi^(n+3)(r, V) with the same G, z (same return test)
+RULE DQD2 DIRECT
+P A 0 1^n | 0 0 0 1 0 0 1
+Q A 0 1^n 1 1 1 | 0 0 0 1
+APPLY MAC_I n:=0
+END
+# DU-1 m = 1 (T_4 = A) with DU-2a, non-recursive D3 transitions, any base:  Phi^n(4, X) = (n+7, A(X))
+# D3.0 -> D3.1:  A(1110 Y) = 1010 Y
+RULE T4D30 DIRECT
+P A 0 1^n | 0 0 0 1 1 1 1 0 1 1 1 0
+Q A 0 1^n 1 1 1 1 1 | 0 0 1 1 0 1 0
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+END
+# DU-2b D_p.1 -> D_p.0, and DY-Z1's Omega_q.1 -> Omega_q.0, for every run length p+2:  A(1^(p+2) 0 Y) = 1 0 1^p 0 Y
+RULE T4DP1 DIRECT
+P A 0 1^n | 0 0 0 1 1 1 1 0 1 1 1^p 0
+Q A 0 1^n 1 1 1 1 1 | 0 0 1 1 0 1^p 0
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+END
+RULE DY3A DIRECT
+P A 0 1^n | 0 0 0 1 1 1 1 0 1 0 1 0
+Q A 0 1^n 1 1 1 1 1 1 0 | 0 0 0 1 0
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+END
+RULE DY3U DIRECT
+P A 0 1^n | 0 0 0 1 1 1 1 0 1 0 1 0 0 1
+Q A 0 1^n 1 1 1 1 1 1 0 1 1 1 | 0 0 0 1
+APPLY DY3A n:=n
+APPLY DQD2 n:=0
+END
+RULE DY3E DIRECT
+P A 0 1^n 1 1 1 1 1 1 0 1^m | 0 0 1
+Q A 0 1^n 1 1 1 1 1 | 0 0 1^m 1 1 0
+APPLY MAC_II1 n:=m
+END
+# instance check of the chain against the certified T4DY3 (u = 4, inner call Phi^3(4, 1110) = (10, 1010), DQ-C m = 1):
+RULE DY3I DIRECT
+P A 0 1^n | 0 0 0 1 1 1 1 0 1 0 1 0 0 1 1 1 1 0 1 1 1 0
+Q A 0 1^n 1 1 1 1 1 | 0 0 1 1 1 1 1 1 1 1 1 1 0 1 0 1 0
+APPLY DY3U n:=n
+APPLY MAC_I n:=3
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY DY3E n:=n m:=8
+END
+# the D3.3-follower instance (q = 4 Delta, EI-1's rule): A(D3.1b D3.3 D3.0) = A(1010 0110 110) = 1^6 0 1010 = D4.1 A(D3.0)
+RULE DY3Q4 DIRECT
+P A 0 1^n | 0 0 0 1 1 1 1 0 1 0 1 0 0 1 1 0 1 1 0
+Q A 0 1^n 1 1 1 1 1 | 0 0 1 1 1 1 1 1 1 0 1 0 1 0
+APPLY DY3U n:=n
+APPLY MAC_I n:=1
+APPLY MAC_II1 n:=0
+APPLY DY3E n:=n m:=5
+END
