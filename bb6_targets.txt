@@ -1,0 +1,8 @@
+# Machines we are working on (or have worked on). One per line: name, machine, status.
+# bb6_watch.py checks each against the community's maintained holdout list (BusyCoq BB6Holdouts.v).
+# status: active = being worked on now; closed = we stopped (decided elsewhere or paused)
+#13  1RB0RE_0RC1RE_1RD1LE_0LE---_1RA1LF_1RF0LC  active
+F06  1RB0LD_1LC1RE_1LF0RA_1LA1LD_1RC0RE_---1LC  active
+F08  1RB0RF_1LC1LF_1RD1LC_---1RE_0RC1RF_1RA0LB  closed
+F15  1RB1LE_1RC1LD_1RD0LF_0LA0RD_---1LB_0LD1LF  closed
+F14  1RB1LC_1RC0LF_0LD0RC_1RA1LE_---1LA_0LC1LF  closed
