@@ -1,0 +1,55 @@
+# agHH_push.rule (agent HH, 2027-01-02): PUSH2 for every s and every continuation (the general form of PUSH2R6/PUSH2R9,
+# AGFW's "PUSH2R for general q"), and CHB, the chain bottom of DU-4' for every number s of carried D3.3 digits:
+# a T_2 frame step (II0H with j = 0 on the top three cells of a frame or of phase 1's 0^3) on a word whose tail
+# after its first cell is (0110)^s (i.e. the word is (D3.3)^s followed by anything whose first cell is borrowed)
+# pushes exactly s+1 blocks 1110 and stops at the A0 event with R = whatever follows.  Both sides are windows: the
+# cells below 0 0 0 (the rest of the frame 0^f, f >= 0, and the base) and the cells after (0110)^s are never read.
+# FWALK, DSWEEP, MAC_I, II0H are copied verbatim from agFW_lemmas.rule.  rule_check unmodified.
+SPEC 1RB1LE_1RC1LD_1RD0LF_0LA0RD_---1LB_0LD1LF
+RULE FWALK INDUCTION n
+P F 1^n | 1
+Q F | 1^n 1
+BASE
+INDSTEP
+STEP 1
+APPLY FWALK
+END
+RULE DSWEEP INDUCTION n
+P D | 1^n
+Q D 0^n |
+BASE
+INDSTEP
+STEP 1
+APPLY DSWEEP
+END
+RULE MAC_I DIRECT
+P A | 0 0 0 1^n 1 0
+Q A 1 1 1 0^n | 0 0
+STEP 3
+APPLY DSWEEP n:=n+1
+STEP 1
+END
+RULE II0H DIRECT
+P A 0 0 0 1^n | 0 0 1
+Q A | 0 0 0 1^n 1 1 0
+STEP 3
+APPLY FWALK n:=n+1
+STEP 3
+END
+# PUSH2:  | 0 0 (0110)^s  ->  (1110)^s | 0 0      (s raw reads of 2 at z = 1, each I(2) = MAC_I n:=1)
+RULE PUSH2 INDUCTION s
+P A | 0 0 0110^s
+Q A 1110^s | 0 0
+BASE
+INDSTEP
+APPLY MAC_I n:=1
+APPLY PUSH2 s:=s
+END
+# CHB:  0 0 0 | 1 (0110)^s  ->  1110 (1110)^s | (same continuation)
+RULE CHB DIRECT
+P A 0 0 0 | 0 0 1 0110^s
+Q A 1 1 1 0 1110^s | 0 0
+APPLY II0H n:=0
+APPLY MAC_I n:=1
+APPLY PUSH2 s:=s
+END
